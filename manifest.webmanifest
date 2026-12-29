@@ -1,0 +1,16 @@
+{
+  "name": "Marquee · Everett Weekly Chores",
+  "short_name": "Marquee",
+  "description": "Weekly chore tracker for Fran & Sofa at Marquee · Everett.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6F2EA",
+  "theme_color": "#4F745C",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
