@@ -232,7 +232,7 @@ details.tips p { margin: 0 0 8px; font-size: .8125rem; color: var(--ink2); }
 .overlay.show .modal { transform: none; }
 .modal h2 { margin: 0 0 6px; font-size: 1.125rem; }
 .modal p { margin: 0 0 16px; color: var(--ink2); }
-.toast { position: fixed; left: 50%; top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: .875rem; opacity: 0; transition: opacity .25s, transform .25s; z-index: 60; pointer-events: none; max-width: calc(100vw - 32px); text-align: center; }
+.toast { position: fixed; left: 50%; top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 18px; font-weight: 600; font-size: .875rem; opacity: 0; transition: opacity .25s, transform .25s; z-index: 60; pointer-events: none; width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast .btn { background: var(--card); color: var(--ink); border-color: var(--border); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -664,13 +664,14 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
 .modal.swap-modal { width: min(560px, 100%); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; padding: 18px 16px 14px; }
 .swap-modal h2 { margin-bottom: 4px; }
 .swap-modal .swap-intro { margin: 0 0 10px; font-size: .86rem; }
-.swap-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow-y: auto; min-height: 0; flex: 1 1 auto; -webkit-overflow-scrolling: touch; padding: 2px; }
+.swap-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow: hidden; min-height: 0; flex: 1 1 auto; padding: 0 2px 2px; }
+.swap-col { overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 2px; }
 .swap-col h3 { margin: 0 0 6px; font-size: .86rem; display: flex; align-items: center; gap: 6px; position: sticky; top: 0; background: var(--card); padding: 4px 0; z-index: 1; }
 .swap-col h3 .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .swap-col.fran h3 .sw { background: var(--terra); }
 .swap-col.sofa h3 .sw { background: #4F7C8A; }
 .swap-col h3 small { margin-left: auto; color: var(--ink2); font-weight: 650; }
-.swap-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; min-height: 48px; margin: 0 0 6px; padding: 7px 9px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--card); color: var(--ink); }
+.swap-opt { scroll-margin-top: 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; min-height: 48px; margin: 0 0 6px; padding: 7px 9px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--card); color: var(--ink); }
 .swap-opt .so-title { font-weight: 650; font-size: .82rem; line-height: 1.25; }
 .swap-opt .so-meta { font-size: .72rem; color: var(--ink2); }
 .swap-opt .so-pin { font-size: .66rem; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; color: #8A6A2E; }
@@ -708,6 +709,11 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
 .pdf-sheet .modal { width: min(560px, 100%); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
 .pdf-fallback-note { font-size: .78rem; color: var(--ink2); margin: 8px 0 0; }
 .pdf-fallback-note[hidden] { display: none; }
+/* keep swap toast clear of the swap sheet buttons */
+.toast.toast-top { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translate(-50%, -20px); }
+.toast.toast-top.show { transform: translate(-50%, 0); }
+a.btn, a.btn:visited { color: var(--ink); text-decoration: none; }
+a.btn.primary, a.btn.primary:visited { color: #fff; }
 </style>
 </head>
 <body>
@@ -796,7 +802,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     </div>
     <div class="sched-actions hero-actions">
       <button class="btn primary" id="balanceBtn" type="button">Auto-Balance Fran &amp; Sofa</button>
-      <button class="btn ghost" id="swapBtn" type="button">Rotate / Swap Week</button>
+      <button class="btn ghost" id="swapBtn" type="button" title="Swap the flexible chores between Fran and Sofa. Preferred chores stay put." aria-label="Rotate flexible chores between Fran and Sofa">Rotate Flexible Chores</button>
     </div>
     <div class="sched-actions hero-actions swap-row">
       <button class="btn swap-open" id="choreSwapBtn" type="button" aria-haspopup="dialog">⇄ Swap chores between Fran &amp; Sofa</button>
@@ -916,8 +922,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
           </div>
           <div class="field">
             <label for="fPerson">Person (optional)</label>
-            <input type="text" id="fPerson" maxlength="24" list="peopleList" placeholder="Francis, Partner, Shared...">
-            <datalist id="peopleList"><option value="Francis"></option><option value="Partner"></option><option value="Shared"></option></datalist>
+            <input type="text" id="fPerson" maxlength="24" list="peopleList" placeholder="Fran, Partner, Shared...">
+            <datalist id="peopleList"><option value="Fran"></option><option value="Partner"></option><option value="Shared"></option></datalist>
           </div>
           <p class="form-err" id="formErr" role="alert"></p>
           <div class="form-actions">
@@ -1265,19 +1271,40 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   function clearWeekAssign(week) {
     if (state.weekAssign && week) delete state.weekAssign[week];
   }
-  function normalizeWeekAssign(raw) {
+  function safeId(id) {
+    return typeof id === "string" && id.length > 0 && id.length <= 80 && id !== "__proto__" && id !== "constructor" && id !== "prototype";
+  }
+  function isPlainObject(o) { return !!o && typeof o === "object" && !Array.isArray(o); }
+  // known: optional array of chores whose ids are allowed. onlyWeek: optional week key to keep.
+  function normalizeWeekAssign(raw, known, onlyWeek) {
     var out = {};
-    if (!raw || typeof raw !== "object") return out;
+    if (!isPlainObject(raw)) return out;
+    var ids = null;
+    if (Array.isArray(known)) { ids = {}; known.forEach(function (c) { if (c && safeId(c.id)) ids[c.id] = true; }); }
     Object.keys(raw).forEach(function (k) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !raw[k] || typeof raw[k] !== "object") return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < ANCHOR_WEEK_START || !isPlainObject(raw[k])) return;
+      if (onlyWeek && k !== onlyWeek) return;
       var m = {};
-      Object.keys(raw[k]).forEach(function (id) { if (isMember(raw[k][id])) m[id] = raw[k][id]; });
-      if (Object.keys(m).length) out[k] = m;
+      Object.keys(raw[k]).forEach(function (id) {
+        if (!safeId(id)) return;
+        if (ids && !ids[id]) return;
+        if (isMember(raw[k][id])) m[id] = raw[k][id];
+      });
+      if (Object.keys(m).length) Object.defineProperty(out, k, { value: m, enumerable: true, writable: true, configurable: true });
     });
     return out;
   }
+  function normalizeSwapUndo(raw, known) {
+    if (!Array.isArray(raw)) return [];
+    var ids = null;
+    if (Array.isArray(known)) { ids = {}; known.forEach(function (c) { if (c && safeId(c.id)) ids[c.id] = true; }); }
+    return raw.filter(function (u) {
+      return isPlainObject(u) && typeof u.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(u.week) && u.week >= ANCHOR_WEEK_START &&
+        safeId(u.a) && safeId(u.b) && u.a !== u.b && (!ids || (ids[u.a] && ids[u.b]));
+    }).map(function (u) { return { week: u.week, a: u.a, b: u.b }; }).slice(-20);
+  }
   state.weekAssign = normalizeWeekAssign(stored.weekAssign);
-  state.swapUndo = Array.isArray(stored.swapUndo) ? stored.swapUndo.filter(function (u) { return u && typeof u.week === "string" && typeof u.a === "string" && typeof u.b === "string"; }).slice(-20) : [];
+  state.swapUndo = normalizeSwapUndo(stored.swapUndo);
 
   // Canonical default split (Fran 114 / Sofa 113 on the standard list), computed without touching saved assignments.
   function computeDefaultPersons() {
@@ -2095,6 +2122,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   var assignUndo = null;
   function toast(msg, undo) {
     var t = $("toast");
+    var swapOpen = $("swapOverlay") && !$("swapOverlay").hidden;
+    t.classList.toggle("toast-top", !!swapOpen);
     t.textContent = msg;
     if (undo && undo !== true && undo.type === "assign") {
       t.style.pointerEvents = "auto";
@@ -2395,7 +2424,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     return {
       schemaVersion: SCHEMA, weekStart: state.weekStart, goalPct: state.goalPct, dishesStartOwner: state.dishesStartOwner,
       assignments: assignments, done: state.done, completedAt: state.completedAt, completedBy: state.completedBy, weeks: state.weeks,
-      custom: custom, savedAt: new Date().toISOString()
+      custom: custom, savedAt: new Date().toISOString(),
+      // v3 swaps for the live current week only (empty object = sender has no swaps this week).
+      weekAssign: normalizeWeekAssign(state.weekAssign, state.chores, currentWeekKey())
     };
   }
   function syncUrl() {
@@ -2508,7 +2539,44 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       });
       state.weeks[obj.weekStart] = shared;
     }
+    applySharedSwaps(obj, replace);
     save(); render();
+  }
+  function applySharedSwaps(obj, replace) {
+    var live = currentWeekKey();
+    var senderWeek = typeof obj.weekStart === "string" && /^\d{4}-\d{2}-\d{2}$/.test(obj.weekStart) ? obj.weekStart : live;
+    var hasField = Object.prototype.hasOwnProperty.call(obj, "weekAssign");
+    if (!state.weekAssign || typeof state.weekAssign !== "object") state.weekAssign = {};
+    if (replace) {
+      // Replace matches the sender. A new-format link carries the sender's swaps for the live week
+      // (an empty map clears ours). An old-format link comes from an app without swaps, so the
+      // sender had none and ours are cleared too.
+      var incoming = {};
+      if (hasField && senderWeek === live) incoming = normalizeWeekAssign(obj.weekAssign, state.chores, live);
+      delete state.weekAssign[live];
+      if (incoming[live]) state.weekAssign[live] = incoming[live];
+      state.swapUndo = [];
+      return;
+    }
+    // Smart Merge: only for the same (live) week.
+    if (senderWeek !== live) return;
+    if (!hasField) return; // old-format link: keep our swaps
+    var theirs = normalizeWeekAssign(obj.weekAssign, state.chores, live)[live] || {};
+    var mine = (state.weekAssign[live] && typeof state.weekAssign[live] === "object") ? state.weekAssign[live] : {};
+    var newer = !obj.savedAt || !storedSavedAt() || String(obj.savedAt) >= String(storedSavedAt());
+    var merged = {};
+    var keys = {};
+    Object.keys(mine).forEach(function (id) { keys[id] = true; });
+    Object.keys(theirs).forEach(function (id) { keys[id] = true; });
+    Object.keys(keys).forEach(function (id) {
+      var a = isMember(mine[id]) ? mine[id] : null;
+      var b = isMember(theirs[id]) ? theirs[id] : null;
+      var pick = a && b ? (a === b ? a : (newer ? b : a)) : (a || b);
+      if (pick) merged[id] = pick;
+    });
+    if (Object.keys(merged).length) state.weekAssign[live] = merged; else delete state.weekAssign[live];
+    // Undo history no longer matches the merged assignments.
+    state.swapUndo = [];
   }
   function storedSavedAt() { return mem && mem.savedAt ? mem.savedAt : ""; }
 
@@ -2543,6 +2611,12 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
         if ([80, 85, 90, 100].indexOf(obj.goalPct) >= 0) state.goalPct = obj.goalPct;
         if (isMember(obj.dishesStartOwner)) state.dishesStartOwner = obj.dishesStartOwner;
         if (Array.isArray(obj.history)) state.history = obj.history.slice(-12);
+        // Restore weekly swaps and their undo stack; old backups without these fields load with none.
+        state.weekAssign = normalizeWeekAssign(obj.weekAssign, state.chores);
+        state.swapUndo = normalizeSwapUndo(obj.swapUndo, state.chores).filter(function (u) {
+          var m = state.weekAssign[u.week];
+          return !!m; // an undo entry only makes sense while that week still has swaps
+        });
         state.schemaVersion = SCHEMA;
         save(); render();
         toast("Backup imported");
@@ -2747,9 +2821,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   $("resetCancel").addEventListener("click", closeReset);
   $("resetOverlay").addEventListener("click", function (e) { if (e.target === $("resetOverlay")) closeReset(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("resetOverlay").hidden) closeReset(); if (e.key === "Escape" && !$("syncOverlay").hidden) closeSync(); });
-  $("resetConfirm").addEventListener("click", function () { var info = startNewWeek(false); closeReset(); var msg = newWeekMessage(info); toast(msg); showWeekNotice(msg); });
-  $("weekBannerGo").addEventListener("click", function () { var info = startNewWeek(true); var msg = newWeekMessage(info, "Recap saved, flexible chores rotated, new week started"); toast(msg); showWeekNotice(msg); });
-  $("weekBannerKeep").addEventListener("click", function () { var info = startNewWeek(false); var msg = newWeekMessage(info, "Recap saved, new week started"); toast(msg); showWeekNotice(msg); });
+  $("resetConfirm").addEventListener("click", function () { var info = startNewWeek(false); closeReset(); var msg = newWeekMessage(info); showWeekNotice(msg); });
+  $("weekBannerGo").addEventListener("click", function () { var info = startNewWeek(true); var msg = newWeekMessage(info, "Recap saved, flexible chores rotated, new week started"); showWeekNotice(msg); });
+  $("weekBannerKeep").addEventListener("click", function () { var info = startNewWeek(false); var msg = newWeekMessage(info, "Recap saved, new week started"); showWeekNotice(msg); });
   $("weekBannerDismiss").addEventListener("click", function () { state.bannerDismissedFor = currentWeekKey(); save(); renderBanner(); });
   $("soundToggle").addEventListener("click", function () {
     soundOn = !soundOn;
@@ -2828,6 +2902,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     if (d.length === 7) return "Daily";
     return d.join(", ");
   }
+  var swapFlash = "";
   function renderSwapPicker() {
     var wk = swapWeekKey();
     var load = loadForWeek(wk);
@@ -2841,7 +2916,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
         return '<button class="swap-opt" type="button" role="radio" aria-checked="' + (swapPick[who] === c.id ? "true" : "false") + '" data-swap-pick="' + esc(c.id) + '" data-swap-who="' + who + '">' +
           '<span class="so-title">' + esc(c.title) + '</span>' +
           '<span class="so-meta">' + esc(choreDaysText(c)) + ' · ' + weeklyWeight(c) + ' min/wk' + (n > 1 ? ' · ' + n + ' days' : '') + '</span>' +
-          (pinned ? '<span class="so-pin">Pinned · can swap</span>' : '') +
+          (pinned ? '<span class="so-pin">Preferred</span>' : '') +
           '</button>';
       }).join("") || '<p class="so-meta">No chores</p>';
     });
@@ -2858,6 +2933,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     } else if (a) $("swapLine").textContent = "Fran: “" + a.title + "”. Now pick one of Sofa's chores.";
     else if (b) $("swapLine").textContent = "Sofa: “" + b.title + "”. Now pick one of Fran's chores.";
     else $("swapLine").textContent = "Choose one chore from each side.";
+    if (swapFlash && !(a || b)) $("swapLine").textContent = swapFlash;
     $("swapSplit").textContent = (a && b ? "New split: " : "Current split: ") + "Fran " + next.Fran + " min · Sofa " + next.Sofa + " min" +
       (a && b ? " (was " + load.Fran + " / " + load.Sofa + ")" : "");
     var tot = next.Fran + next.Sofa;
@@ -2878,6 +2954,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   function openSwap() {
     swapLastFocus = document.activeElement;
     swapPick = { Fran: "", Sofa: "" };
+    swapFlash = "";
     renderSwapPicker();
     var ov = $("swapOverlay"); ov.hidden = false;
     requestAnimationFrame(function () { ov.classList.add("show"); });
@@ -2901,7 +2978,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     if (state.weekStart !== wk) { stashViewedWeek(); state.weekStart = wk; loadWeekBucket(wk); }
     save(); render(); renderSwapPicker();
     var load = loadForWeek(wk);
-    toast("Swapped for this week · Fran " + load.Fran + " / Sofa " + load.Sofa + " min");
+    // Confirm inside the picker preview instead of a toast, so nothing covers Undo / Done / Swap.
+    swapFlash = "Swapped for this week · Fran " + load.Fran + " / Sofa " + load.Sofa + " min";
+    renderSwapPicker();
   }
   function undoSwap() {
     var wk = swapWeekKey();
@@ -2916,7 +2995,10 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     save(); render();
     if (!$("swapOverlay").hidden) renderSwapPicker();
     var load = loadForWeek(wk);
-    toast("Swap undone · Fran " + load.Fran + " / Sofa " + load.Sofa + " min");
+    if (!$("swapOverlay").hidden) {
+      swapFlash = "Swap undone · Fran " + load.Fran + " / Sofa " + load.Sofa + " min";
+      renderSwapPicker();
+    } else toast("Swap undone · Fran " + load.Fran + " / Sofa " + load.Sofa + " min");
     return true;
   }
 
@@ -2986,7 +3068,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     return s.replace(/\s+$/, "") + "\u2026";
   }
   function pdfWrap(s, size, bold, maxW, maxLines) {
-    var words = String(s).split(/\s+/), lines = [], cur = "";
+    var words = String(s).split(/[ \t\n\r]+/), lines = [], cur = "";
     words.forEach(function (w) {
       var t = cur ? cur + " " + w : w;
       if (pdfWidth(t, size, bold) <= maxW) cur = t;
@@ -3102,7 +3184,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     doc.text(milestoneCopy(o), L, y, 9, true, "#3F7A50");
     y += 12;
     var goalTxt = "Goal: " + state.goalPct + "% \u2014 " + (gs.hit ? "Hit" : "In Progress");
-    doc.text(pdfFit("Week: " + weekRangeLabel(), 8, false, 330), L, y, 8, false, "#4b554e");
+    doc.text(pdfFit(weekRangeLabel(), 8, false, 330), L, y, 8, false, "#4b554e");
     doc.text("Generated: " + now.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }), L + 300, y, 8, false, "#4b554e");
     doc.right(goalTxt, R, y, 8, false, "#4b554e");
     y += 6;
@@ -3231,7 +3313,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       leftOcc.forEach(function (x, i) {
         var ci = Math.floor(i / perCol);
         var cx = L + ci * cw;
-        var label = x.c.title + " \u00B7 " + x.day + " \u00B7 " + ownerOf(x.c, x.day);
+        var label = x.c.title + " \u00B7 " + x.day + "\u00A0\u00B7\u00A0" + ownerOf(x.c, x.day);
         var lines = pdfWrap(label, fs2, false, cw - 14, 2);
         doc.text("\u2022", cx + 1, colY[ci], fs2, false, "#4F745C");
         lines.forEach(function (ln) { doc.text(ln, cx + 9, colY[ci], fs2, false); colY[ci] += lineH; });
@@ -3271,8 +3353,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   }
   var pdfLastFocus = null;
   function pdfOpenHref() {
-    // data: URLs open in more iOS in-app webviews than blob: URLs, which some refuse.
-    return pdfCache.dataUrl || pdfCache.url;
+    // Blob URLs open in a new tab in Chrome and Safari. Chrome blocks top-level data: URLs.
+    return pdfCache.url || pdfCache.dataUrl;
   }
   function refreshPdfLinks() {
     $("pdfName").textContent = pdfCache.name + (pdfCache.size ? " \u00B7 " + Math.max(1, Math.round(pdfCache.size / 1024)) + " KB" : "");
@@ -3346,6 +3428,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var who = b.getAttribute("data-swap-who");
     var id = b.getAttribute("data-swap-pick");
     swapPick[who] = swapPick[who] === id ? "" : id;
+    swapFlash = "";
     renderSwapPicker();
     var again = $("swapOverlay").querySelector('[data-swap-pick="' + id + '"]');
     if (again) again.focus();

@@ -1,5 +1,5 @@
 /* Marquee · Everett Weekly Chores — network-first service worker with offline cache fallback */
-var CACHE = "marquee-chores-v13";
+var CACHE = "marquee-chores-v15";
 var ASSETS = ["./" , "./index.html", "./manifest.webmanifest", "./favicon.svg", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./vendor/three.min.js"];
 
 self.addEventListener("install", function (e) {
