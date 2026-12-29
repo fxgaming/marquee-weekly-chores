@@ -984,8 +984,9 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
 <div class="overlay" id="syncOverlay" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
     <h2 id="syncTitle">Shared week from Fran / Sofa</h2>
-    <p>A week was shared with this phone. Smart Merge keeps every check-off from both phones (latest time wins). Replace swaps in the shared week.</p>
+    <p>A week was shared with this phone. Smart Merge combines both phones, and for each chore the newest change wins, so a chore unchecked or cleared by Start New Week on one phone can be cleared here too. Replace swaps in the shared week.</p>
     <p class="sync-summary" id="syncSummary"></p>
+    <p class="sync-summary" id="syncMergeEffect" hidden></p>
     <div class="form-actions stack">
       <button class="btn primary" type="button" id="syncMerge">Smart Merge</button>
       <button class="btn" type="button" id="syncReplace">Replace with Shared Week</button>
@@ -1172,10 +1173,11 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     return { done: cloneMap(b.done), completedAt: cloneMap(b.completedAt), completedBy: cloneMap(b.completedBy), clearedAt: stampMap(b.clearedAt), resetAt: typeof b.resetAt === "string" ? b.resetAt : "" };
   }
   // Sync merge for one week: per chore-day the newest intentional change wins (a check-off, an
-  // uncheck, or Start New Week, which clears everything checked before it). Links and backups from
-  // before these marks existed carry no clears, so their check-offs still merge as before.
+  // uncheck, or Start New Week, which records an uncheck-style clear for each chore-day it actually
+  // cleared on this phone). A reset never clears chore-days this phone did not have checked.
+  // Links and backups from before these marks existed carry no clears, so their check-offs still merge as before.
   function mergeBucket(mine, theirs) {
-    var out = { done: {}, completedAt: {}, completedBy: {}, clearedAt: {}, resetAt: mine.resetAt > theirs.resetAt ? mine.resetAt : theirs.resetAt };
+    var out = { done: {}, completedAt: {}, completedBy: {}, clearedAt: {}, resetAt: "" };
     var keys = {};
     [mine, theirs].forEach(function (b) { Object.keys(b.done).concat(Object.keys(b.clearedAt)).forEach(function (k) { keys[k] = true; }); });
     Object.keys(keys).forEach(function (k) {
@@ -1184,7 +1186,7 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
         var ev = b.done[k] ? { on: true, at: String(b.completedAt[k] || ""), by: b.completedBy[k] } : (b.clearedAt[k] ? { on: false, at: b.clearedAt[k] } : null);
         if (ev && (!best || ev.at > best.at)) best = ev;
       });
-      if (!best || (out.resetAt && best.at <= out.resetAt)) return;
+      if (!best) return;
       if (!best.on) { out.clearedAt[k] = best.at; return; }
       out.done[k] = true;
       if (best.at) out.completedAt[k] = best.at;
@@ -2236,11 +2238,16 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     var before = overall();
     var hadSwaps = !!(state.weekAssign && state.weekAssign[live] && Object.keys(state.weekAssign[live]).length);
     pushHistory();
+    // Record a clear only for the chore-days this phone actually had checked, and keep earlier
+    // uncheck marks, so the other phone's check-offs are never wiped by a reset that did not touch them.
+    var cleared = cloneMap(state.clearedAt);
+    var resetTime = new Date().toISOString();
+    Object.keys(state.done).forEach(function (k) { if (state.done[k]) cleared[k] = resetTime; });
     state.done = {};
     state.completedAt = {};
     state.completedBy = {};
-    state.clearedAt = {};
-    state.resetAt = new Date().toISOString();
+    state.clearedAt = cleared;
+    state.resetAt = "";
     state.weeks[live] = viewedBucket();
     // Swaps apply to the current week only, so a manual new week returns to the default split.
     restoreDefaultSplit();
@@ -2494,6 +2501,10 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
       pendingSync = obj;
       var n = obj.done ? Object.keys(obj.done).filter(function (k) { return obj.done[k]; }).length : 0;
       $("syncSummary").textContent = "Shared week of " + (obj.weekStart || "unknown") + " · " + n + " check-offs · goal " + (obj.goalPct || 85) + "%";
+      var removed = mergeRemovalCount(obj);
+      var eff = $("syncMergeEffect");
+      eff.hidden = !removed;
+      eff.textContent = removed ? ("Smart Merge will remove " + removed + (removed === 1 ? " check-off" : " check-offs") + " from this phone.") : "";
       $("syncOverlay").hidden = false;
       requestAnimationFrame(function () { $("syncOverlay").classList.add("show"); });
     } catch (e) {
@@ -2514,6 +2525,44 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
       state.weeks[k] = mergeBucket(mine, normalizeWeekBucket(src[k]));
       if (k === state.weekStart) loadWeekBucket(k);
     });
+  }
+  // How many check-offs on this phone a Smart Merge of obj would clear. Runs the same merge steps as
+  // applyShared(obj, false) on copies, so nothing is changed and the count matches the real merge.
+  function mergeRemovalCount(obj) {
+    try {
+      var weeks = {};
+      var before = {};
+      Object.keys(state.weeks || {}).forEach(function (k) { weeks[k] = normalizeWeekBucket(state.weeks[k]); });
+      weeks[state.weekStart] = normalizeWeekBucket(viewedBucket());
+      Object.keys(weeks).forEach(function (k) { before[k] = Object.keys(weeks[k].done).filter(function (d) { return weeks[k].done[d]; }); });
+      function mergeInto(src) {
+        if (!src || typeof src !== "object") return;
+        Object.keys(src).forEach(function (k) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < ANCHOR_WEEK_START) return;
+          weeks[k] = mergeBucket(normalizeWeekBucket(weeks[k]), normalizeWeekBucket(src[k]));
+        });
+      }
+      mergeInto(obj.weeks);
+      var incomingChores = state.chores.slice();
+      if (Array.isArray(obj.custom)) {
+        obj.custom.forEach(function (c) {
+          if (!c || !c.id) return;
+          if (!incomingChores.some(function (x) { return x.id === c.id; })) incomingChores.push(c);
+        });
+      }
+      incomingChores = normalizeChores(incomingChores);
+      var migIn = migrateDone(obj.done, obj.completedAt, incomingChores);
+      var sentWeek = /^\d{4}-\d{2}-\d{2}$/.test(String(obj.weekStart || "")) ? (obj.weekStart < ANCHOR_WEEK_START ? ANCHOR_WEEK_START : obj.weekStart) : state.weekStart;
+      var top = {};
+      top[sentWeek] = { done: migIn.done, completedAt: migIn.completedAt, completedBy: obj.completedBy };
+      mergeInto(top);
+      var removed = 0;
+      Object.keys(before).forEach(function (k) {
+        var after = weeks[k] ? weeks[k].done : {};
+        before[k].forEach(function (d) { if (!after[d]) removed++; });
+      });
+      return removed;
+    } catch (e) { return 0; }
   }
   function applyShared(obj, replace) {
     mergeWeeks(obj.weeks);

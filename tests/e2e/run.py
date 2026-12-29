@@ -428,6 +428,111 @@ def merge_while_viewing_past_week(run):
 
 
 @journey
+def merge_empty_new_week(run):
+    """QA repro 1: B has no check-offs and taps Start New Week. Merging B's link must not clear A's check-off."""
+    a, b = Phone(run, "A"), Phone(run, "B")
+    k = a.today_keys()[0]
+    a.toggle(k)
+    b.ctx.clock.fast_forward("00:10")
+    b.tap("#resetBtn"); b.page.wait_for_selector("#resetOverlay:not([hidden])"); b.tap("#resetConfirm")
+    b.page.wait_for_selector("#resetOverlay", state="hidden")
+    a.ctx.clock.fast_forward("00:20")
+    a.open_link(b.share_link(), "#syncMerge")
+    expect(k in a.checked(), "an empty Start New Week on the other phone cleared A's check-off")
+    expect(a.stored()["done"].get(k), "an empty Start New Week on the other phone cleared A's saved check-off")
+    a.close(); b.close()
+
+
+@journey
+def merge_banner_new_week(run):
+    """QA banner repro: B, with no check-offs this week, steps back and taps Save & keep split. A's check-off must survive."""
+    a = Phone(run, "A", when="2027-01-04T08:00:00-08:00")
+    b = Phone(run, "B", when="2027-01-04T09:00:00-08:00")
+    a.page.click('#dayPills .pill[data-day="all"]')
+    k = "kitchen_sink_dishes:Mon"
+    a.tap('[data-occ="%s"]' % k); a.page.wait_for_timeout(120)
+    expect(a.stored()["done"].get(k), "setup: A did not check Monday dishes")
+    b.tap("#prevWeekBtn"); b.page.wait_for_timeout(300)
+    expect(b.page.locator("#weekBanner").is_visible(), "setup: new-week banner not shown")
+    b.tap("#weekBannerKeep"); b.page.wait_for_timeout(300)
+    a.ctx.clock.fast_forward("02:00:00")
+    link = b.share_link()
+    a.page.goto(link)
+    a.page.wait_for_selector("#syncOverlay:not([hidden])")
+    text = a.page.inner_text("#syncOverlay")
+    a.tap("#syncMerge")
+    a.page.wait_for_selector("#syncOverlay", state="hidden")
+    expect(a.stored()["done"].get(k), "the other phone's new-week banner button cleared A's Monday dishes check-off")
+    expect("keeps every check-off" not in text, "sync dialog still promises to keep every check-off")
+    expect("will remove" not in text, "dialog predicts a removal although nothing will be removed: %s" % text)
+    a.close(); b.close()
+
+
+@journey
+def merge_reset_keeps_earlier_uncheck(run):
+    """A unchecks a chore, then starts a new week. The earlier uncheck must still beat B's older check-off."""
+    a, b = Phone(run, "A"), Phone(run, "B")
+    ks = a.today_keys()
+    b.toggle(ks[0]); b.toggle(ks[1])
+    a.open_link(b.share_link(), "#syncMerge")
+    a.ctx.clock.fast_forward("00:30")
+    a.toggle(ks[0])
+    expect(ks[0] not in a.checked(), "setup: uncheck failed")
+    a.ctx.clock.fast_forward("00:30")
+    a.tap("#resetBtn"); a.page.wait_for_selector("#resetOverlay:not([hidden])"); a.tap("#resetConfirm")
+    a.page.wait_for_selector("#resetOverlay", state="hidden")
+    a.open_link(b.share_link(), "#syncMerge")
+    expect(not a.checked(), "an older check-off came back after uncheck + Start New Week: %s" % a.checked())
+    a.close(); b.close()
+
+
+def dialog_text(phone, url):
+    phone.page.goto(url)
+    phone.page.wait_for_selector("#syncOverlay:not([hidden])")
+    phone.page.wait_for_timeout(250)
+    return phone.page.inner_text("#syncOverlay")
+
+
+@journey
+def merge_dialog_removal_count(run):
+    """The sync dialog says how many of this phone's check-offs Smart Merge will remove, matching the result."""
+    a, b = Phone(run, "A"), Phone(run, "B")
+    ks = a.today_keys()
+    expect(len(ks) >= 3, "setup: need three chores today")
+    for k in ks[:3]:
+        a.toggle(k)
+    b.open_link(a.share_link(), "#syncMerge")
+    b.ctx.clock.fast_forward("01:00")
+    b.toggle(ks[0])  # B unchecks one
+    b.tap("#resetBtn"); b.page.wait_for_selector("#resetOverlay:not([hidden])"); b.tap("#resetConfirm")
+    b.page.wait_for_selector("#resetOverlay", state="hidden")
+    link = b.share_link()
+    before = a.checked()
+    text = dialog_text(a, link)
+    expect("keeps every check-off" not in text, "sync dialog still promises to keep every check-off")
+    expect("will remove 3 check-offs" in text, "dialog should say it will remove 3 check-offs: %s" % text)
+    a.shot("sync-dialog-removal-count")
+    a.tap("#syncMerge")
+    a.page.wait_for_selector("#syncOverlay", state="hidden")
+    removed = before - a.checked()
+    expect(len(removed) == 3, "merge removed %d check-offs, dialog said 3" % len(removed))
+    # Singular wording, and no removal sentence when nothing is removed.
+    c, d = Phone(run, "C"), Phone(run, "D")
+    c.toggle(ks[0])
+    d.open_link(c.share_link(), "#syncMerge")
+    d.ctx.clock.fast_forward("01:00")
+    d.toggle(ks[0])
+    text = dialog_text(c, d.share_link())
+    expect("will remove 1 check-off" in text and "1 check-offs" not in text, "singular removal count missing: %s" % text)
+    c.tap("#syncDismiss")
+    e = Phone(run, "E")
+    e.toggle(ks[1])  # a plain check-off from another phone adds, it removes nothing
+    text = dialog_text(c, e.share_link())
+    expect("will remove" not in text, "dialog predicts a removal for a merge that removes nothing: %s" % text)
+    a.close(); b.close(); c.close(); d.close(); e.close()
+
+
+@journey
 def backup_import(run):
     a = Phone(run, "A")
     ks = a.today_keys()
