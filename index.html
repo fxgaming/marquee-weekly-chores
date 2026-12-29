@@ -1153,11 +1153,38 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     var sun = addDays(mon, 6);
     return "Week of " + shortDate(mon) + " – " + shortDate(sun);
   }
-  function emptyWeek() { return { done: {}, completedAt: {}, completedBy: {} }; }
+  function emptyWeek() { return { done: {}, completedAt: {}, completedBy: {}, clearedAt: {}, resetAt: "" }; }
   function cloneMap(o) { return o && typeof o === "object" ? Object.assign({}, o) : {}; }
+  // Time stamps from storage, links or backups: keep only string values under ordinary keys.
+  function stampMap(o) {
+    var out = {};
+    if (o && typeof o === "object") Object.keys(o).forEach(function (k) { if (k !== "__proto__" && typeof o[k] === "string") out[k] = o[k]; });
+    return out;
+  }
   function normalizeWeekBucket(b) {
     b = b && typeof b === "object" ? b : {};
-    return { done: cloneMap(b.done), completedAt: cloneMap(b.completedAt), completedBy: cloneMap(b.completedBy) };
+    return { done: cloneMap(b.done), completedAt: cloneMap(b.completedAt), completedBy: cloneMap(b.completedBy), clearedAt: stampMap(b.clearedAt), resetAt: typeof b.resetAt === "string" ? b.resetAt : "" };
+  }
+  // Sync merge for one week: per chore-day the newest intentional change wins (a check-off, an
+  // uncheck, or Start New Week, which clears everything checked before it). Links and backups from
+  // before these marks existed carry no clears, so their check-offs still merge as before.
+  function mergeBucket(mine, theirs) {
+    var out = { done: {}, completedAt: {}, completedBy: {}, clearedAt: {}, resetAt: mine.resetAt > theirs.resetAt ? mine.resetAt : theirs.resetAt };
+    var keys = {};
+    [mine, theirs].forEach(function (b) { Object.keys(b.done).concat(Object.keys(b.clearedAt)).forEach(function (k) { keys[k] = true; }); });
+    Object.keys(keys).forEach(function (k) {
+      var best = null;
+      [mine, theirs].forEach(function (b) {
+        var ev = b.done[k] ? { on: true, at: String(b.completedAt[k] || ""), by: b.completedBy[k] } : (b.clearedAt[k] ? { on: false, at: b.clearedAt[k] } : null);
+        if (ev && (!best || ev.at > best.at)) best = ev;
+      });
+      if (!best || (out.resetAt && best.at <= out.resetAt)) return;
+      if (!best.on) { out.clearedAt[k] = best.at; return; }
+      out.done[k] = true;
+      if (best.at) out.completedAt[k] = best.at;
+      if (isMember(best.by)) out.completedBy[k] = best.by;
+    });
+    return out;
   }
 
   // ---------- storage ----------
@@ -1222,6 +1249,8 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     done: mig.done,
     completedAt: mig.completedAt,
     completedBy: stored.completedBy && typeof stored.completedBy === "object" ? stored.completedBy : {},
+    clearedAt: {},
+    resetAt: "",
     collapsed: stored.collapsed && typeof stored.collapsed === "object" ? stored.collapsed : {},
     dayFilter: stored.dayFilter || "today",
     personFilter: stored.personFilter || "all",
@@ -1461,20 +1490,25 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     state.weeks[state.weekStart] = {
       done: cloneMap(state.done),
       completedAt: cloneMap(state.completedAt),
-      completedBy: cloneMap(state.completedBy)
+      completedBy: cloneMap(state.completedBy),
+      clearedAt: cloneMap(state.clearedAt),
+      resetAt: state.resetAt || ""
     };
+  }
+  function viewedBucket() {
+    return { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy, clearedAt: state.clearedAt, resetAt: state.resetAt || "" };
   }
   function loadWeekBucket(key) {
     var b = normalizeWeekBucket(state.weeks[key]);
     state.done = b.done;
     state.completedAt = b.completedAt;
     state.completedBy = b.completedBy;
-    state.weeks[key] = { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
+    state.clearedAt = b.clearedAt;
+    state.resetAt = b.resetAt;
+    state.weeks[key] = viewedBucket();
   }
   function weekBucket(key) {
-    if (key === state.weekStart) {
-      return { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
-    }
+    if (key === state.weekStart) return viewedBucket();
     if (!state.weeks[key]) state.weeks[key] = emptyWeek();
     return state.weeks[key];
   }
@@ -1490,7 +1524,7 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     // Top-level done mirrors the week that was being viewed when it was saved (stored.weekStart).
     // Apply it only to that week, never to a later week the calendar rolled forward to.
     if (stored.done && typeof stored.done === "object") {
-      weeks[legacyKey] = { done: cloneMap(state.done), completedAt: cloneMap(state.completedAt), completedBy: cloneMap(state.completedBy) };
+      weeks[legacyKey] = Object.assign(normalizeWeekBucket(weeks[legacyKey]), { done: cloneMap(state.done), completedAt: cloneMap(state.completedAt), completedBy: cloneMap(state.completedBy) });
     }
     state.weeks = weeks;
     var viewed = stored.weekStart || live;
@@ -1511,7 +1545,7 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     if (!bucket || typeof bucket !== "object") return;
     var allowed = {};
     chores.forEach(function (c) { daysOf(c).forEach(function (d) { allowed[occKey(c.id, d)] = true; }); });
-    ["done", "completedAt", "completedBy"].forEach(function (field) {
+    ["done", "completedAt", "completedBy", "clearedAt"].forEach(function (field) {
       var map = bucket[field];
       if (!map || typeof map !== "object") return;
       Object.keys(map).forEach(function (k) {
@@ -1991,8 +2025,8 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     var target = weekKey || state.weekStart;
     if (target !== state.weekStart) {
       var bucket = weekBucket(target);
-      if (bucket.done[key]) { delete bucket.done[key]; delete bucket.completedAt[key]; delete bucket.completedBy[key]; }
-      else { bucket.done[key] = true; bucket.completedAt[key] = new Date().toISOString(); bucket.completedBy[key] = ownerOf(c, p.day); }
+      if (bucket.done[key]) { delete bucket.done[key]; delete bucket.completedAt[key]; delete bucket.completedBy[key]; bucket.clearedAt[key] = new Date().toISOString(); }
+      else { bucket.done[key] = true; bucket.completedAt[key] = new Date().toISOString(); bucket.completedBy[key] = ownerOf(c, p.day); delete bucket.clearedAt[key]; }
       state.weeks[target] = bucket;
       save(); render();
       return;
@@ -2000,8 +2034,8 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     var beforeZone = zoneStats(c.zone);
     var beforeGoal = goalStatus().hit;
     var checking = !state.done[key];
-    if (!checking) { delete state.done[key]; delete state.completedAt[key]; delete state.completedBy[key]; }
-    else { state.done[key] = true; state.completedAt[key] = new Date().toISOString(); state.completedBy[key] = ownerOf(c, p.day); }
+    if (!checking) { delete state.done[key]; delete state.completedAt[key]; delete state.completedBy[key]; state.clearedAt[key] = new Date().toISOString(); }
+    else { state.done[key] = true; state.completedAt[key] = new Date().toISOString(); state.completedBy[key] = ownerOf(c, p.day); delete state.clearedAt[key]; }
     var afterZone = zoneStats(c.zone);
     var afterGoal = goalStatus().hit;
     save(); render();
@@ -2182,15 +2216,6 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     state.history.push(snap);
     if (state.history.length > 12) state.history = state.history.slice(-12);
   }
-  function clearBucket(key) {
-    var empty = emptyWeek();
-    if (key === state.weekStart) {
-      state.done = empty.done;
-      state.completedAt = empty.completedAt;
-      state.completedBy = empty.completedBy;
-    }
-    state.weeks[key] = { done: key === state.weekStart ? state.done : {}, completedAt: key === state.weekStart ? state.completedAt : {}, completedBy: key === state.weekStart ? state.completedBy : {} };
-  }
   function startNewWeek(swap) {
     var live = currentWeekKey();
     // Always reset the live current week, even if the week stepper is showing another week.
@@ -2205,7 +2230,9 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     state.done = {};
     state.completedAt = {};
     state.completedBy = {};
-    state.weeks[live] = { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
+    state.clearedAt = {};
+    state.resetAt = new Date().toISOString();
+    state.weeks[live] = viewedBucket();
     // Swaps apply to the current week only, so a manual new week returns to the default split.
     restoreDefaultSplit();
     if (swap) swapWeek(true);
@@ -2474,22 +2501,9 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
     if (!src || typeof src !== "object") return;
     Object.keys(src).forEach(function (k) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < ANCHOR_WEEK_START) return;
-      var incoming = normalizeWeekBucket(src[k]);
-      var mine = k === state.weekStart ? { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy } : normalizeWeekBucket(state.weeks[k]);
-      Object.keys(incoming.done).forEach(function (dk) {
-        if (!incoming.done[dk]) return;
-        var theirs = incoming.completedAt[dk] || "";
-        var ours = mine.completedAt[dk] || "";
-        if (!mine.done[dk] || String(theirs) > String(ours)) {
-          mine.done[dk] = true;
-          if (theirs) mine.completedAt[dk] = theirs;
-          if (incoming.completedBy[dk]) mine.completedBy[dk] = incoming.completedBy[dk];
-        }
-      });
-      state.weeks[k] = mine;
-      if (k === state.weekStart) {
-        state.done = mine.done; state.completedAt = mine.completedAt; state.completedBy = mine.completedBy;
-      }
+      var mine = normalizeWeekBucket(k === state.weekStart ? viewedBucket() : state.weeks[k]);
+      state.weeks[k] = mergeBucket(mine, normalizeWeekBucket(src[k]));
+      if (k === state.weekStart) loadWeekBucket(k);
     });
   }
   function applyShared(obj, replace) {
@@ -2508,36 +2522,24 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
       state.done = migIn.done;
       state.completedAt = migIn.completedAt;
       state.completedBy = obj.completedBy && typeof obj.completedBy === "object" ? obj.completedBy : {};
+      var sentMarks = normalizeWeekBucket(obj.weeks && obj.weeks[obj.weekStart]);
+      state.clearedAt = sentMarks.clearedAt;
+      state.resetAt = sentMarks.resetAt;
       if (obj.assignments) state.chores.forEach(function (c) { if (isMember(obj.assignments[c.id])) c.person = obj.assignments[c.id]; });
       if (isMember(obj.dishesStartOwner)) state.dishesStartOwner = obj.dishesStartOwner;
       if (obj.weekStart) state.weekStart = obj.weekStart < ANCHOR_WEEK_START ? ANCHOR_WEEK_START : obj.weekStart;
       if ([80, 85, 90, 100].indexOf(obj.goalPct) >= 0) state.goalPct = obj.goalPct;
     } else {
       state.chores = incomingChores;
-      Object.keys(migIn.done).forEach(function (k) {
-        if (!migIn.done[k]) return;
-        var theirs = migIn.completedAt[k] || "";
-        var mine = state.completedAt[k] || "";
-        if (!state.done[k] || String(theirs) > String(mine)) {
-          state.done[k] = true;
-          if (theirs) state.completedAt[k] = theirs;
-          if (obj.completedBy && isMember(obj.completedBy[k])) state.completedBy[k] = obj.completedBy[k];
-        }
-      });
+      // The top-level check-offs belong to the sender's week, not to whichever week this phone shows.
+      var sentWeek = /^\d{4}-\d{2}-\d{2}$/.test(String(obj.weekStart || "")) ? (obj.weekStart < ANCHOR_WEEK_START ? ANCHOR_WEEK_START : obj.weekStart) : state.weekStart;
+      var top = {};
+      top[sentWeek] = { done: migIn.done, completedAt: migIn.completedAt, completedBy: obj.completedBy };
+      mergeWeeks(top);
       var newer = !obj.savedAt || !storedSavedAt() || String(obj.savedAt) >= String(storedSavedAt());
       if (newer && obj.assignments) state.chores.forEach(function (c) { if (isMember(obj.assignments[c.id])) c.person = obj.assignments[c.id]; });
       if (newer && isMember(obj.dishesStartOwner)) state.dishesStartOwner = obj.dishesStartOwner;
-      if (obj.weekStart && obj.weekStart > state.weekStart) state.weekStart = obj.weekStart;
-    }
-    if (obj.weekStart && obj.weekStart !== state.weekStart && obj.weekStart >= ANCHOR_WEEK_START) {
-      var shared = weekBucket(obj.weekStart);
-      Object.keys(migIn.done).forEach(function (k) {
-        if (!migIn.done[k]) return;
-        shared.done[k] = true;
-        if (migIn.completedAt[k]) shared.completedAt[k] = migIn.completedAt[k];
-        if (obj.completedBy && obj.completedBy[k]) shared.completedBy[k] = obj.completedBy[k];
-      });
-      state.weeks[obj.weekStart] = shared;
+      if (sentWeek > state.weekStart) { stashViewedWeek(); state.weekStart = sentWeek; loadWeekBucket(sentWeek); }
     }
     applySharedSwaps(obj, replace);
     save(); render();
@@ -2605,8 +2607,9 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
           });
         }
         if (obj.weekStart) state.weekStart = obj.weekStart < ANCHOR_WEEK_START ? ANCHOR_WEEK_START : obj.weekStart;
-        if (!state.weeks[state.weekStart]) state.weeks[state.weekStart] = { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
-        else if (!obj.weeks) state.weeks[state.weekStart] = { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
+        state.clearedAt = {};
+        state.resetAt = "";
+        if (!state.weeks[state.weekStart] || !obj.weeks) state.weeks[state.weekStart] = viewedBucket();
         else loadWeekBucket(state.weekStart);
         if ([80, 85, 90, 100].indexOf(obj.goalPct) >= 0) state.goalPct = obj.goalPct;
         if (isMember(obj.dishesStartOwner)) state.dishesStartOwner = obj.dishesStartOwner;
