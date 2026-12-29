@@ -397,6 +397,8 @@ footer.foot { text-align: center; color: var(--muted); font-size: .75rem; margin
 .banner[hidden] { display: none; }
 .banner p { margin: 0; flex: 1 1 220px; font-weight: 600; font-size: .9rem; }
 .banner .btn { min-height: 44px; }
+.save-warn { position: sticky; top: 8px; z-index: 40; box-shadow: var(--shadow-h); }
+.save-warn p { flex-basis: 160px; font-size: .84rem; }
 .banner .x { min-width: 44px; padding: 0; }
 
 /* Hero */
@@ -719,6 +721,10 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
 <body>
 <noscript><div class="noscript-banner" role="note">Preview mode (JavaScript off) — open in Safari or from a live link for interactive check-offs, filters, and Save Week PDF.</div></noscript>
 <div class="wrap">
+  <div class="banner save-warn" id="saveWarn" role="alert" hidden>
+    <p>Changes aren't saving on this phone. Back up a copy so this week isn't lost.</p>
+    <button class="btn small" id="saveWarnBackup" type="button">Back Up Now</button>
+  </div>
   <header class="top">
     <div>
       <div class="eyebrow">Marquee Apartments · Everett</div>
@@ -1628,7 +1634,10 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
       dishesStartOwner: state.dishesStartOwner, prefReorgV1: !!state.prefReorgV1, scheduleOnceV1: !!state.scheduleOnceV1, scheduleTrashV2: !!state.scheduleTrashV2, history: state.history, bannerDismissedFor: state.bannerDismissedFor, weekAssign: state.weekAssign || {}, swapUndo: state.swapUndo || [], savedAt: new Date().toISOString()
     };
     mem = data;
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
+    var saved = true;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { saved = false; }
+    // Storage full or blocked: keep working from memory, say so, and offer a backup of what is on screen.
+    document.getElementById("saveWarn").hidden = saved;
   }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -2889,6 +2898,7 @@ a.btn.primary, a.btn.primary:visited { color: #fff; }
   $("shareRecapBtn").addEventListener("click", shareRecap);
   $("exportBtn").addEventListener("click", exportJson);
   $("importBtn").addEventListener("click", function () { $("importFile").click(); });
+  $("saveWarnBackup").addEventListener("click", exportJson);
   $("importFile").addEventListener("change", function () { if ($("importFile").files[0]) importJsonFile($("importFile").files[0]); $("importFile").value = ""; });
   $("syncMerge").addEventListener("click", function () { if (pendingSync) applyShared(pendingSync, false); closeSync(); toast("Weeks merged"); });
   $("syncReplace").addEventListener("click", function () { if (pendingSync) applyShared(pendingSync, true); closeSync(); toast("Shared week loaded"); });
