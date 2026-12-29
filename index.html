@@ -657,6 +657,41 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
 #print-report .pr-done-cols td:first-child { overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .room-pill[hidden] { display: none; }
 @media (min-width: 900px) { .room-pill { padding: 5px 11px; font-size: 12px; } }
+
+/* v3: swap picker, PDF sheet, copy dialog */
+.swap-open { border-color: var(--terra); color: #8A452C; background: color-mix(in srgb, var(--terra) 9%, var(--card)); }
+.swap-open svg { flex: none; }
+.modal.swap-modal { width: min(560px, 100%); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; padding: 18px 16px 14px; }
+.swap-modal h2 { margin-bottom: 4px; }
+.swap-modal .swap-intro { margin: 0 0 10px; font-size: .86rem; }
+.swap-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; overflow-y: auto; min-height: 0; flex: 1 1 auto; -webkit-overflow-scrolling: touch; padding: 2px; }
+.swap-col h3 { margin: 0 0 6px; font-size: .86rem; display: flex; align-items: center; gap: 6px; position: sticky; top: 0; background: var(--card); padding: 4px 0; z-index: 1; }
+.swap-col h3 .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.swap-col.fran h3 .sw { background: var(--terra); }
+.swap-col.sofa h3 .sw { background: #4F7C8A; }
+.swap-col h3 small { margin-left: auto; color: var(--ink2); font-weight: 650; }
+.swap-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; min-height: 48px; margin: 0 0 6px; padding: 7px 9px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--card); color: var(--ink); }
+.swap-opt .so-title { font-weight: 650; font-size: .82rem; line-height: 1.25; }
+.swap-opt .so-meta { font-size: .72rem; color: var(--ink2); }
+.swap-opt .so-pin { font-size: .66rem; font-weight: 750; letter-spacing: .03em; text-transform: uppercase; color: #8A6A2E; }
+.swap-col.fran .swap-opt[aria-checked="true"] { border-color: var(--terra); background: color-mix(in srgb, var(--terra) 12%, var(--card)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--terra) 35%, transparent); }
+.swap-col.sofa .swap-opt[aria-checked="true"] { border-color: #4F7C8A; background: color-mix(in srgb, #4F7C8A 12%, var(--card)); box-shadow: 0 0 0 2px color-mix(in srgb, #4F7C8A 35%, transparent); }
+.swap-preview { margin: 10px 0 8px; padding: 9px 11px; border-radius: 12px; background: var(--subtle); font-size: .84rem; }
+.swap-preview p { margin: 0; color: var(--ink); }
+.swap-preview .swap-line { font-weight: 700; }
+.swap-preview .swap-split { margin-top: 3px; color: var(--ink2); }
+.swap-preview .swap-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin-top: 6px; background: var(--border); }
+.swap-preview .swap-bar i { display: block; height: 100%; }
+.swap-preview .swap-bar .sf { background: var(--terra); }
+.swap-preview .swap-bar .ss { background: #4F7C8A; }
+.swap-log { margin: 0 0 8px; font-size: .76rem; color: var(--ink2); }
+.swap-log[hidden] { display: none; }
+.swap-modal .form-actions { flex: none; }
+.swap-modal .form-actions .btn { flex: 1 1 0; }
+.pdf-sheet .pdf-name { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.pdf-sheet .form-actions.stack .btn { text-decoration: none; }
+.copy-field { width: 100%; min-height: 44px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--ink); font-size: .8rem; margin: 0 0 12px; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -745,6 +780,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     <div class="sched-actions hero-actions">
       <button class="btn primary" id="balanceBtn" type="button">Auto-Balance Fran &amp; Sofa</button>
       <button class="btn ghost" id="swapBtn" type="button">Rotate / Swap Week</button>
+    </div>
+    <div class="sched-actions hero-actions swap-row">
+      <button class="btn swap-open" id="choreSwapBtn" type="button" aria-haspopup="dialog">⇄ Swap chores between Fran &amp; Sofa</button>
     </div>
     <div class="hero-foot">
       <button class="zone-toggle" id="zoneToggle" type="button" aria-expanded="false" aria-controls="zoneWrap"><span class="car" aria-hidden="true">▸</span> Zones</button>
@@ -895,7 +933,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     <button class="btn small ghost" id="exportBtn" type="button">Export .json</button>
     <button class="btn small ghost" id="importBtn" type="button">Import .json</button>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
-    <p class="pdf-hint">On iPhone: pinch out on Print Preview → Share to save PDF.</p>
+    <p class="pdf-hint">Save Week PDF makes a one-page PDF. On iPhone, tap Save to Files in the share sheet.</p>
   </div>
 
   <footer class="foot">Saved on this device · Marquee · Everett</footer>
@@ -905,7 +943,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resetTitle" aria-describedby="resetDesc">
     <h2 id="resetTitle">Start New Week</h2>
     <p class="warm" id="resetWarm"></p>
-    <p id="resetDesc">Last week's recap is saved to your streak history, then checked chores reset. Custom chores stay saved.</p>
+    <p id="resetDesc">This week's recap is saved to your streak history, then check-offs reset for the current week. Any chore swaps end and the split goes back to the default. Custom chores stay saved.</p>
     <div class="form-actions">
       <button class="btn pdf" type="button" id="resetPdf">Save Completed PDF First</button>
       <button class="btn ghost" type="button" id="resetCancel">Cancel</button>
@@ -922,6 +960,56 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       <button class="btn primary" type="button" id="syncMerge">Smart Merge</button>
       <button class="btn" type="button" id="syncReplace">Replace with Shared Week</button>
       <button class="btn ghost" type="button" id="syncDismiss">Dismiss</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="swapOverlay" hidden>
+  <div class="modal swap-modal" role="dialog" aria-modal="true" aria-labelledby="swapTitle" aria-describedby="swapIntro">
+    <h2 id="swapTitle">Swap chores</h2>
+    <p class="swap-intro" id="swapIntro">Pick one of Fran's chores and one of Sofa's, then tap Swap. Multi-day chores move as a whole and keep their days. Swaps last for this week only.</p>
+    <div class="swap-cols">
+      <div class="swap-col fran" role="radiogroup" aria-label="Fran's chores">
+        <h3><span class="sw" aria-hidden="true"></span>Fran <small id="swapFranMin"></small></h3>
+        <div id="swapFranList"></div>
+      </div>
+      <div class="swap-col sofa" role="radiogroup" aria-label="Sofa's chores">
+        <h3><span class="sw" aria-hidden="true"></span>Sofa <small id="swapSofaMin"></small></h3>
+        <div id="swapSofaList"></div>
+      </div>
+    </div>
+    <div class="swap-preview" id="swapPreview" aria-live="polite">
+      <p class="swap-line" id="swapLine">Choose one chore from each side.</p>
+      <p class="swap-split" id="swapSplit"></p>
+      <div class="swap-bar" aria-hidden="true"><i class="sf" id="swapBarFran" style="width:50%"></i><i class="ss" id="swapBarSofa" style="width:50%"></i></div>
+    </div>
+    <p class="swap-log" id="swapLog" hidden></p>
+    <div class="form-actions">
+      <button class="btn ghost" type="button" id="swapUndoBtn">Undo</button>
+      <button class="btn ghost" type="button" id="swapClose">Done</button>
+      <button class="btn primary" type="button" id="swapDo" disabled>Swap</button>
+    </div>
+  </div>
+</div>
+<div class="overlay pdf-sheet" id="pdfOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pdfTitle" aria-describedby="pdfDesc">
+    <h2 id="pdfTitle">Week PDF ready</h2>
+    <p id="pdfDesc">Your one-page weekly report is ready. Open it to save it to Files, or download it.</p>
+    <p class="pdf-name" id="pdfName"></p>
+    <div class="form-actions stack">
+      <a class="btn primary" id="pdfOpen" href="#" target="_blank" rel="noopener">Open PDF</a>
+      <a class="btn" id="pdfDownload" href="#" download>Download PDF</a>
+      <button class="btn ghost" type="button" id="pdfShareAgain" hidden>Share PDF</button>
+      <button class="btn ghost" type="button" id="pdfClose">Close</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="copyOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="copyTitle">
+    <h2 id="copyTitle">Copy this sync link</h2>
+    <p>Copying automatically didn't work here. Select the link and copy it.</p>
+    <input class="copy-field" id="copyField" type="text" readonly aria-label="Sync link">
+    <div class="form-actions">
+      <button class="btn primary" type="button" id="copyClose">Done</button>
     </div>
   </div>
 </div>
@@ -1132,10 +1220,87 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   if (!isMember(state.personFilter)) state.personFilter = "all";
   if (["all", "today"].concat(DAYS).indexOf(state.dayFilter) < 0) state.dayFilter = "today";
 
-  function ownerOf(c, day) {
+
+  // ---------- v3: per-week chore swaps ----------
+  // Swaps live in state.weekAssign[weekKey] = { choreId: "Fran" | "Sofa" } and override c.person for that week only.
+  function weekAssignMap(week, create) {
+    if (!state.weekAssign || typeof state.weekAssign !== "object") state.weekAssign = {};
+    var w = week || state.weekStart;
+    if (!state.weekAssign[w] && create) state.weekAssign[w] = {};
+    return state.weekAssign[w] || null;
+  }
+  function effectivePerson(c, week) {
+    if (!c) return "Fran";
+    var m = weekAssignMap(week || state.weekStart, false);
+    if (m && isMember(m[c.id])) return m[c.id];
+    return isMember(c.person) ? c.person : "Fran";
+  }
+  function setEffectivePerson(c, who, week) {
+    if (!c || !isMember(who)) return;
+    var w = week || state.weekStart;
+    var base = isMember(c.person) ? c.person : "Fran";
+    var m = weekAssignMap(w, true);
+    if (who === base) delete m[c.id]; else m[c.id] = who;
+    if (!Object.keys(m).length) delete state.weekAssign[w];
+  }
+  function clearWeekAssign(week) {
+    if (state.weekAssign && week) delete state.weekAssign[week];
+  }
+  function normalizeWeekAssign(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function (k) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !raw[k] || typeof raw[k] !== "object") return;
+      var m = {};
+      Object.keys(raw[k]).forEach(function (id) { if (isMember(raw[k][id])) m[id] = raw[k][id]; });
+      if (Object.keys(m).length) out[k] = m;
+    });
+    return out;
+  }
+  state.weekAssign = normalizeWeekAssign(stored.weekAssign);
+  state.swapUndo = Array.isArray(stored.swapUndo) ? stored.swapUndo.filter(function (u) { return u && typeof u.week === "string" && typeof u.a === "string" && typeof u.b === "string"; }).slice(-20) : [];
+
+  // Canonical default split (Fran 114 / Sofa 113 on the standard list), computed without touching saved assignments.
+  function computeDefaultPersons() {
+    var savedPersons = state.chores.map(function (c) { return c.person; });
+    var savedAssign = state.weekAssign;
+    state.weekAssign = {};
+    applyPreferenceReorg();
+    var map = {};
+    state.chores.forEach(function (c) { map[c.id] = isMember(c.person) ? c.person : "Fran"; });
+    state.chores.forEach(function (c, i) { c.person = savedPersons[i]; });
+    state.weekAssign = savedAssign;
+    return map;
+  }
+  function restoreDefaultSplit() {
+    var map = computeDefaultPersons();
+    state.chores.forEach(function (c) { if (isMember(map[c.id])) c.person = map[c.id]; });
+    state.weekAssign = {};
+    state.swapUndo = [];
+  }
+  function assignmentsFor(week) {
+    var out = {};
+    state.chores.forEach(function (c) { out[c.id] = effectivePerson(c, week); });
+    return out;
+  }
+  function loadForWeek(week, override) {
+    var load = { Fran: 0, Sofa: 0 };
+    state.chores.forEach(function (c) {
+      var who = override && isMember(override[c.id]) ? override[c.id] : effectivePerson(c, week);
+      load[who] += weeklyWeight(c);
+    });
+    return load;
+  }
+
+
+  function ownerOf(c, day, week) {
     if (isAlternating(c)) {
       var start = isMember(state.dishesStartOwner) ? state.dishesStartOwner : (isMember(c.person) ? c.person : "Fran");
       return ODD_DAYS.indexOf(day) >= 0 ? start : other(start);
+    }
+    if (week || state.weekStart) {
+      var m = state.weekAssign && state.weekAssign[week || state.weekStart];
+      if (c && m && isMember(m[c.id])) return m[c.id];
     }
     return isMember(c.person) ? c.person : "Fran";
   }
@@ -1150,7 +1315,10 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var load = { Fran: 0, Sofa: 0 };
     state.chores.forEach(function (c) {
       if (isAlternating(c)) daysOf(c).forEach(function (d) { load[ownerOf(c, d)] += minsOf(c); });
-      else if (isMember(c.person)) load[c.person] += weeklyWeight(c);
+      else {
+        var who = ownerOf(c, daysOf(c)[0]);
+        if (isMember(who)) load[who] += weeklyWeight(c);
+      }
     });
     return load;
   }
@@ -1178,6 +1346,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   }
   function balanceAssignments(onlyUnassigned) {
     stampPreferred();
+    var wk = state.weekStart;
     var load = { Fran: 0, Sofa: 0 };
     var pool = [];
     state.chores.forEach(function (c) {
@@ -1188,8 +1357,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
         load[pref] += weeklyWeight(c);
         return;
       }
-      if (onlyUnassigned && isMember(c.person)) {
-        load[c.person] += weeklyWeight(c);
+      var cur = effectivePerson(c, wk);
+      if (onlyUnassigned && isMember(cur)) {
+        load[cur] += weeklyWeight(c);
         return;
       }
       pool.push(c);
@@ -1199,6 +1369,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       c.person = who;
       load[who] += weeklyWeight(c);
     });
+    // Balancing rewrites the baseline, so this week's swap overrides would hide it.
+    if (!onlyUnassigned) clearWeekAssign(wk);
   }
   function applyPreferenceReorg() {
     stampPreferred();
@@ -1285,6 +1457,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     state.followedWeek = live;
     if (!state.weeks[state.weekStart]) state.weeks[state.weekStart] = emptyWeek();
     loadWeekBucket(state.weekStart);
+    // Cold start after a Monday rollover: swaps from the previous week end, back to the default split.
+    if (followed && followed !== live && followed >= ANCHOR_WEEK_START) state.pendingDefaultSplit = true;
   })();
 
   function pruneRemovedDays(bucket, chores) {
@@ -1371,7 +1545,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       version: SCHEMA, schemaVersion: SCHEMA, chores: state.chores, done: state.done, completedAt: state.completedAt, completedBy: state.completedBy,
       collapsed: state.collapsed, dayFilter: state.dayFilter, personFilter: state.personFilter, me: state.me, zoneFilter: state.zoneFilter,
       weekStart: state.weekStart, weeks: state.weeks, followedWeek: state.followedWeek, dashOpen: state.dashOpen, guideOpen: state.guideOpen, zonesOpen: state.zonesOpen, goalPct: state.goalPct,
-      dishesStartOwner: state.dishesStartOwner, prefReorgV1: !!state.prefReorgV1, scheduleOnceV1: !!state.scheduleOnceV1, scheduleTrashV2: !!state.scheduleTrashV2, history: state.history, bannerDismissedFor: state.bannerDismissedFor, savedAt: new Date().toISOString()
+      dishesStartOwner: state.dishesStartOwner, prefReorgV1: !!state.prefReorgV1, scheduleOnceV1: !!state.scheduleOnceV1, scheduleTrashV2: !!state.scheduleTrashV2, history: state.history, bannerDismissedFor: state.bannerDismissedFor, weekAssign: state.weekAssign || {}, swapUndo: state.swapUndo || [], savedAt: new Date().toISOString()
     };
     mem = data;
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
@@ -1892,7 +2066,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       ub.addEventListener("click", function () {
         if (!assignUndo) return;
         var c = findChore(assignUndo.id);
-        if (c) c.person = assignUndo.prev;
+        if (c) setEffectivePerson(c, assignUndo.prev, assignUndo.week || state.weekStart);
         assignUndo = null; save(); render(); t.classList.remove("show");
       });
       t.appendChild(ub);
@@ -1919,7 +2093,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   // ---------- week rollover ----------
   function snapshotWeek() {
     var o = overall(), sp = splitStats();
-    return { weekStart: state.weekStart, pct: o.pct, goalPct: state.goalPct, hit: o.total > 0 && o.pct >= state.goalPct, franMin: sp.Fran.earned, sofaMin: sp.Sofa.earned, doneCount: o.done, totalCount: o.total, savedAt: new Date().toISOString() };
+    return { weekStart: state.weekStart, pct: o.pct, goalPct: state.goalPct, hit: o.total > 0 && o.pct >= state.goalPct, franMin: sp.Fran.earned, sofaMin: sp.Sofa.earned, doneCount: o.done, totalCount: o.total, assignments: assignmentsFor(state.weekStart), franPlanned: sp.Fran.min, sofaPlanned: sp.Sofa.min, savedAt: new Date().toISOString() };
   }
   function snapDone(h) {
     if (!h) return 0;
@@ -1941,30 +2115,45 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     state.history.push(snap);
     if (state.history.length > 12) state.history = state.history.slice(-12);
   }
+  function clearBucket(key) {
+    var empty = emptyWeek();
+    if (key === state.weekStart) {
+      state.done = empty.done;
+      state.completedAt = empty.completedAt;
+      state.completedBy = empty.completedBy;
+    }
+    state.weeks[key] = { done: key === state.weekStart ? state.done : {}, completedAt: key === state.weekStart ? state.completedAt : {}, completedBy: key === state.weekStart ? state.completedBy : {} };
+  }
   function startNewWeek(swap) {
-    pushHistory();
-    if (swap) swapWeek(true);
     var live = currentWeekKey();
-    if (state.weekStart < live) {
+    // Always reset the live current week, even if the week stepper is showing another week.
+    if (state.weekStart !== live) {
       stashViewedWeek();
       state.weekStart = live;
       loadWeekBucket(live);
     }
+    pushHistory();
     state.done = {};
     state.completedAt = {};
     state.completedBy = {};
+    state.weeks[live] = { done: state.done, completedAt: state.completedAt, completedBy: state.completedBy };
+    // Swaps apply to the current week only, so a manual new week returns to the default split.
+    restoreDefaultSplit();
+    if (swap) swapWeek(true);
     if (state.weekStart < ANCHOR_WEEK_START) state.weekStart = ANCHOR_WEEK_START;
     state.followedWeek = live;
     state.bannerDismissedFor = "";
     save(); render();
   }
   function swapWeek(silent) {
+    var wk = state.weekStart;
+    var next = {};
     state.chores.forEach(function (c) {
       var pref = preferredOf(c);
-      if (pref) { c.person = pref; return; }
-      if (c.person === "Fran") c.person = "Sofa";
-      else if (c.person === "Sofa") c.person = "Fran";
+      if (pref) { next[c.id] = pref; return; }
+      next[c.id] = other(effectivePerson(c, wk));
     });
+    state.chores.forEach(function (c) { setEffectivePerson(c, next[c.id], wk); });
     if (!silent) { save(); render(); toast("Rotated flexible chores. Preferred chores stayed pinned."); }
   }
   function isNewWeek() {
@@ -2095,14 +2284,6 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   }
   var savedTitle = null, titleTimer = null;
   function restoreTitle() { if (savedTitle !== null) { document.title = savedTitle; savedTitle = null; } clearTimeout(titleTimer); }
-  function saveWeekPdf() {
-    buildReport();
-    if (savedTitle === null) savedTitle = document.title;
-    document.title = "Marquee-Everett-Chores-Week-of-" + state.weekStart;
-    try { window.print(); } catch (e) { /* printing unavailable */ }
-    clearTimeout(titleTimer);
-    titleTimer = setTimeout(restoreTitle, 1500);
-  }
   window.addEventListener("afterprint", restoreTitle);
 
   function recapText() {
@@ -2169,8 +2350,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var data = { title: "Marquee week sync", text: "Marquee · Everett week for Fran & Sofa", url: url };
     function fallback() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { toast("Sync link copied"); }).catch(function () { window.prompt("Copy this sync link", url); });
-      } else window.prompt("Copy this sync link", url);
+        navigator.clipboard.writeText(url).then(function () { toast("Sync link copied"); }).catch(function () { showCopyDialog(url); });
+      } else showCopyDialog(url);
     }
     if (navigator.share) navigator.share(data).then(function () { toast("Sync link shared"); }).catch(function (e) { if (!e || e.name !== "AbortError") fallback(); });
     else fallback();
@@ -2331,7 +2512,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var by = { Fran: [], Sofa: [] };
     state.chores.forEach(function (c) {
       if (daysOf(c).indexOf(day) < 0) return;
-      var who = ownerOf(c, day);
+      var who = ownerOf(c, day, live);
       if (!by[who]) return;
       var key = occKey(c.id, day);
       by[who].push({ c: c, day: day, key: key, done: !!liveBucket.done[key] });
@@ -2426,7 +2607,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var occ = occurrences();
     var done = occ.filter(function (o) { return bucket.done[o.key]; }).length;
     var pct = occ.length ? Math.round(done / occ.length * 100) : 0;
-    var snap = { weekStart: key, pct: pct, goalPct: state.goalPct, hit: occ.length > 0 && pct >= state.goalPct, franMin: 0, sofaMin: 0, doneCount: done, totalCount: occ.length, savedAt: new Date().toISOString() };
+    var snap = { weekStart: key, pct: pct, goalPct: state.goalPct, hit: occ.length > 0 && pct >= state.goalPct, franMin: 0, sofaMin: 0, doneCount: done, totalCount: occ.length, assignments: assignmentsFor(key), savedAt: new Date().toISOString() };
     var hist = state.history || [];
     var existing = null;
     for (var i = 0; i < hist.length; i++) if (hist[i] && hist[i].weekStart === key) existing = hist[i];
@@ -2437,12 +2618,14 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   }
   function advanceCalendarWeek() {
     var live = currentWeekKey();
+    var beforeFollowed = state.followedWeek;
     if (state.followedWeek && state.weekStart === state.followedWeek && state.followedWeek !== live) {
       if (state.followedWeek >= ANCHOR_WEEK_START) archiveWeek(state.followedWeek);
       stashViewedWeek();
       state.weekStart = live;
       loadWeekBucket(live);
     }
+    if (beforeFollowed && beforeFollowed !== live && beforeFollowed >= ANCHOR_WEEK_START) restoreDefaultSplit();
     state.followedWeek = live;
   }
 
@@ -2525,10 +2708,11 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     if (!c) return;
     if (isAlternating(c)) state.dishesStartOwner = other(isMember(state.dishesStartOwner) ? state.dishesStartOwner : "Fran");
     else {
-      var prevPerson = c.person;
-      c.person = c.person === "Sofa" ? "Fran" : "Sofa";
+      var prevPerson = effectivePerson(c, state.weekStart);
+      var nextPerson = prevPerson === "Sofa" ? "Fran" : "Sofa";
+      setEffectivePerson(c, nextPerson, state.weekStart);
       if (state.personFilter === "Fran" || state.personFilter === "Sofa") {
-        assignUndo = { id: c.id, prev: prevPerson };
+        assignUndo = { id: c.id, prev: prevPerson, week: state.weekStart };
         save(); render();
         toast("Moved to " + c.person, { type: "assign" });
         return;
@@ -2539,15 +2723,15 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   });
   $("balanceBtn").addEventListener("click", function () {
     var before = {};
-    state.chores.forEach(function (c) { before[c.id] = c.person; });
+    state.chores.forEach(function (c) { before[c.id] = effectivePerson(c, state.weekStart); });
     var load0 = plannedLoad();
-    var pinsOk = state.chores.every(function (c) { var pref = preferredOf(c); return !pref || c.person === pref; });
+    var pinsOk = state.chores.every(function (c) { var pref = preferredOf(c); return !pref || effectivePerson(c, state.weekStart) === pref; });
     if (pinsOk && Math.abs(load0.Fran - load0.Sofa) <= 2) {
       toast("Already balanced evenly (" + load0.Fran + "m / " + load0.Sofa + "m)");
       return;
     }
     balanceAssignments(false);
-    var moved = state.chores.filter(function (c) { return before[c.id] !== c.person; }).map(function (c) { return c.title; });
+    var moved = state.chores.filter(function (c) { return before[c.id] !== effectivePerson(c, state.weekStart); }).map(function (c) { return c.title; });
     save(); render();
     if (!moved.length) {
       var load1 = plannedLoad();
@@ -2576,6 +2760,529 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   $("syncReplace").addEventListener("click", function () { if (pendingSync) applyShared(pendingSync, true); closeSync(); toast("Shared week loaded"); });
   $("syncDismiss").addEventListener("click", closeSync);
 
+  if (state.pendingDefaultSplit) { restoreDefaultSplit(); delete state.pendingDefaultSplit; save(); }
+
+  // ---------- v3: swap picker ----------
+  var swapPick = { Fran: "", Sofa: "" };
+  var swapLastFocus = null;
+  function swapWeekKey() { return currentWeekKey(); }
+  function choreDaysText(c) {
+    var d = daysOf(c);
+    if (d.length === 7) return "Daily";
+    return d.join(", ");
+  }
+  function renderSwapPicker() {
+    var wk = swapWeekKey();
+    var load = loadForWeek(wk);
+    ["Fran", "Sofa"].forEach(function (who) {
+      var list = state.chores.filter(function (c) { return effectivePerson(c, wk) === who; });
+      list.sort(function (a, b) { return weeklyWeight(b) - weeklyWeight(a) || (a.title < b.title ? -1 : 1); });
+      $(who === "Fran" ? "swapFranMin" : "swapSofaMin").textContent = load[who] + " min";
+      $(who === "Fran" ? "swapFranList" : "swapSofaList").innerHTML = list.map(function (c) {
+        var pinned = !!preferredOf(c);
+        var n = daysOf(c).length;
+        return '<button class="swap-opt" type="button" role="radio" aria-checked="' + (swapPick[who] === c.id ? "true" : "false") + '" data-swap-pick="' + esc(c.id) + '" data-swap-who="' + who + '">' +
+          '<span class="so-title">' + esc(c.title) + '</span>' +
+          '<span class="so-meta">' + esc(choreDaysText(c)) + ' · ' + weeklyWeight(c) + ' min/wk' + (n > 1 ? ' · ' + n + ' days' : '') + '</span>' +
+          (pinned ? '<span class="so-pin">Pinned · can swap</span>' : '') +
+          '</button>';
+      }).join("") || '<p class="so-meta">No chores</p>';
+    });
+    var a = swapPick.Fran ? findChore(swapPick.Fran) : null;
+    var b = swapPick.Sofa ? findChore(swapPick.Sofa) : null;
+    if (a && effectivePerson(a, wk) !== "Fran") { a = null; swapPick.Fran = ""; }
+    if (b && effectivePerson(b, wk) !== "Sofa") { b = null; swapPick.Sofa = ""; }
+    var next = { Fran: load.Fran, Sofa: load.Sofa };
+    if (a && b) {
+      var wa = weeklyWeight(a), wb = weeklyWeight(b);
+      next.Fran = load.Fran - wa + wb;
+      next.Sofa = load.Sofa - wb + wa;
+      $("swapLine").textContent = "Fran gets “" + b.title + "” · Sofa gets “" + a.title + "”";
+    } else if (a) $("swapLine").textContent = "Fran: “" + a.title + "”. Now pick one of Sofa's chores.";
+    else if (b) $("swapLine").textContent = "Sofa: “" + b.title + "”. Now pick one of Fran's chores.";
+    else $("swapLine").textContent = "Choose one chore from each side.";
+    $("swapSplit").textContent = (a && b ? "New split: " : "Current split: ") + "Fran " + next.Fran + " min · Sofa " + next.Sofa + " min" +
+      (a && b ? " (was " + load.Fran + " / " + load.Sofa + ")" : "");
+    var tot = next.Fran + next.Sofa;
+    var fp = tot ? Math.round(next.Fran / tot * 100) : 50;
+    $("swapBarFran").style.width = fp + "%";
+    $("swapBarSofa").style.width = (100 - fp) + "%";
+    $("swapDo").disabled = !(a && b);
+    var undoable = (state.swapUndo || []).filter(function (u) { return u.week === wk; });
+    $("swapUndoBtn").disabled = !undoable.length;
+    var log = $("swapLog");
+    var m = weekAssignMap(wk, false);
+    var swapped = m ? Object.keys(m).length : 0;
+    if (swapped) {
+      log.hidden = false;
+      log.textContent = swapped + " chore" + (swapped === 1 ? "" : "s") + " moved by swaps this week · " + fmtWeek(wk) + ". Monday returns to the default split.";
+    } else { log.hidden = true; log.textContent = ""; }
+  }
+  function openSwap() {
+    swapLastFocus = document.activeElement;
+    swapPick = { Fran: "", Sofa: "" };
+    renderSwapPicker();
+    var ov = $("swapOverlay"); ov.hidden = false;
+    requestAnimationFrame(function () { ov.classList.add("show"); });
+    $("swapClose").focus();
+  }
+  function closeSwap() {
+    var ov = $("swapOverlay"); ov.classList.remove("show");
+    setTimeout(function () { ov.hidden = true; }, 200);
+    if (swapLastFocus && swapLastFocus.focus) swapLastFocus.focus();
+  }
+  function doSwap() {
+    var wk = swapWeekKey();
+    var a = swapPick.Fran ? findChore(swapPick.Fran) : null;
+    var b = swapPick.Sofa ? findChore(swapPick.Sofa) : null;
+    if (!a || !b || effectivePerson(a, wk) !== "Fran" || effectivePerson(b, wk) !== "Sofa") return;
+    setEffectivePerson(a, "Sofa", wk);
+    setEffectivePerson(b, "Fran", wk);
+    state.swapUndo.push({ week: wk, a: a.id, b: b.id });
+    if (state.swapUndo.length > 20) state.swapUndo = state.swapUndo.slice(-20);
+    swapPick = { Fran: "", Sofa: "" };
+    if (state.weekStart !== wk) { stashViewedWeek(); state.weekStart = wk; loadWeekBucket(wk); }
+    save(); render(); renderSwapPicker();
+    var load = loadForWeek(wk);
+    toast("Swapped for this week · Fran " + load.Fran + " / Sofa " + load.Sofa + " min");
+  }
+  function undoSwap() {
+    var wk = swapWeekKey();
+    var idx = -1;
+    for (var i = state.swapUndo.length - 1; i >= 0; i--) if (state.swapUndo[i].week === wk) { idx = i; break; }
+    if (idx < 0) { toast("Nothing to undo"); return false; }
+    var u = state.swapUndo.splice(idx, 1)[0];
+    var a = findChore(u.a), b = findChore(u.b);
+    if (a) setEffectivePerson(a, "Fran", wk);
+    if (b) setEffectivePerson(b, "Sofa", wk);
+    swapPick = { Fran: "", Sofa: "" };
+    save(); render();
+    if (!$("swapOverlay").hidden) renderSwapPicker();
+    var load = loadForWeek(wk);
+    toast("Swap undone · Fran " + load.Fran + " / Sofa " + load.Sofa + " min");
+    return true;
+  }
+
+  // ---------- v3: generic overlay helpers ----------
+  function showOverlay(id, focusId) {
+    var ov = $(id); ov.hidden = false;
+    requestAnimationFrame(function () { ov.classList.add("show"); });
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+  function hideOverlay(id) {
+    var ov = $(id); ov.classList.remove("show");
+    setTimeout(function () { ov.hidden = true; }, 200);
+  }
+  var copyLastFocus = null;
+  function showCopyDialog(url) {
+    copyLastFocus = document.activeElement;
+    $("copyField").value = url;
+    showOverlay("copyOverlay", "copyField");
+    try { $("copyField").select(); } catch (e) {}
+  }
+  function closeCopyDialog() {
+    hideOverlay("copyOverlay");
+    if (copyLastFocus && copyLastFocus.focus) copyLastFocus.focus();
+  }
+
+  // ---------- v3: real PDF writer (no print, no CDN) ----------
+  var PDF_W_R = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var PDF_W_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+  var WINANSI = { "\u2013": 150, "\u2014": 151, "\u2018": 145, "\u2019": 146, "\u201C": 147, "\u201D": 148, "\u2022": 149, "\u2026": 133, "\u00B7": 183, "\u2713": 0, "\u2714": 0, "\u00A0": 32 };
+  function winAnsi(s) {
+    s = String(s == null ? "" : s);
+    var out = [];
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i), code = s.charCodeAt(i);
+      if (Object.prototype.hasOwnProperty.call(WINANSI, ch)) code = WINANSI[ch];
+      else if (code > 255 || (code > 126 && code < 160)) code = 63;
+      if (code === 0) { out.push(118); continue; } // check mark -> v
+      out.push(code);
+    }
+    return out;
+  }
+  function pdfStr(s) {
+    var codes = winAnsi(s), out = "";
+    codes.forEach(function (c) {
+      if (c === 40 || c === 41 || c === 92) out += "\\" + String.fromCharCode(c);
+      else if (c < 32 || c > 126) out += "\\" + ("00" + c.toString(8)).slice(-3);
+      else out += String.fromCharCode(c);
+    });
+    return out;
+  }
+  function pdfWidth(s, size, bold) {
+    var codes = winAnsi(s), t = bold ? PDF_W_B : PDF_W_R, w = 0;
+    codes.forEach(function (c) {
+      if (c >= 32 && c <= 126) w += t[c - 32];
+      else if (c === 150 || c === 149) w += 556;
+      else if (c === 151) w += 1000;
+      else if (c === 183) w += 278;
+      else if (c >= 145 && c <= 148) w += 222;
+      else w += 556;
+    });
+    return w * size / 1000;
+  }
+  function pdfFit(s, size, bold, maxW) {
+    s = String(s);
+    if (pdfWidth(s, size, bold) <= maxW) return s;
+    while (s.length > 1 && pdfWidth(s + "\u2026", size, bold) > maxW) s = s.slice(0, -1);
+    return s.replace(/\s+$/, "") + "\u2026";
+  }
+  function pdfWrap(s, size, bold, maxW, maxLines) {
+    var words = String(s).split(/\s+/), lines = [], cur = "";
+    words.forEach(function (w) {
+      var t = cur ? cur + " " + w : w;
+      if (pdfWidth(t, size, bold) <= maxW) cur = t;
+      else { if (cur) lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    if (maxLines && lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = pdfFit(lines[maxLines - 1] + "\u2026", size, bold, maxW);
+    }
+    return lines;
+  }
+  function hexRgb(hex) {
+    var h = hex.replace("#", "");
+    return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255].map(function (v) { return v.toFixed(3); }).join(" ");
+  }
+  function PdfDoc() { this.ops = []; }
+  PdfDoc.prototype.text = function (s, x, y, size, bold, color) {
+    this.ops.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + hexRgb(color || "#1d2320") + " rg " + x.toFixed(2) + " " + (792 - y).toFixed(2) + " Td (" + pdfStr(s) + ") Tj ET");
+  };
+  PdfDoc.prototype.right = function (s, xr, y, size, bold, color) { this.text(s, xr - pdfWidth(s, size, bold), y, size, bold, color); };
+  PdfDoc.prototype.rect = function (x, y, w, h, fill, stroke, lw) {
+    var op = "";
+    if (fill) op += hexRgb(fill) + " rg ";
+    if (stroke) op += hexRgb(stroke) + " RG " + (lw || 0.6) + " w ";
+    op += x.toFixed(2) + " " + (792 - y - h).toFixed(2) + " " + w.toFixed(2) + " " + h.toFixed(2) + " re " + (fill && stroke ? "B" : fill ? "f" : "S");
+    this.ops.push(op);
+  };
+  PdfDoc.prototype.roundRect = function (x, y, w, h, r, fill, stroke) {
+    var k = 0.5523 * r, X = function (v) { return v.toFixed(2); }, Y = function (v) { return (792 - v).toFixed(2); };
+    var op = "";
+    if (fill) op += hexRgb(fill) + " rg ";
+    if (stroke) op += hexRgb(stroke) + " RG 0.6 w ";
+    op += X(x + r) + " " + Y(y) + " m " + X(x + w - r) + " " + Y(y) + " l " +
+      X(x + w - r + k) + " " + Y(y) + " " + X(x + w) + " " + Y(y + r - k) + " " + X(x + w) + " " + Y(y + r) + " c " +
+      X(x + w) + " " + Y(y + h - r) + " l " +
+      X(x + w) + " " + Y(y + h - r + k) + " " + X(x + w - r + k) + " " + Y(y + h) + " " + X(x + w - r) + " " + Y(y + h) + " c " +
+      X(x + r) + " " + Y(y + h) + " l " +
+      X(x + r - k) + " " + Y(y + h) + " " + X(x) + " " + Y(y + h - r + k) + " " + X(x) + " " + Y(y + h - r) + " c " +
+      X(x) + " " + Y(y + r) + " l " +
+      X(x) + " " + Y(y + r - k) + " " + X(x + r - k) + " " + Y(y) + " " + X(x + r) + " " + Y(y) + " c " + (fill && stroke ? "B" : fill ? "f" : "S");
+    this.ops.push(op);
+  };
+  PdfDoc.prototype.line = function (x1, y1, x2, y2, color, lw) {
+    this.ops.push(hexRgb(color || "#4F745C") + " RG " + (lw || 1) + " w " + x1.toFixed(2) + " " + (792 - y1).toFixed(2) + " m " + x2.toFixed(2) + " " + (792 - y2).toFixed(2) + " l S");
+  };
+  PdfDoc.prototype.build = function () {
+    var content = this.ops.join("\n");
+    var objs = [];
+    objs.push("<< /Type /Catalog /Pages 2 0 R >>");
+    objs.push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>");
+    objs.push("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+    objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    objs.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    objs.push("<< /Title (" + pdfStr("Marquee \u00B7 Everett - Weekly Chores") + ") /Creator (Marquee \u00B7 Everett weekly chore tracker) >>");
+    var out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+    var offsets = [];
+    objs.forEach(function (o, i) { offsets.push(out.length); out += (i + 1) + " 0 obj\n" + o + "\nendobj\n"; });
+    var xref = out.length;
+    out += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+    offsets.forEach(function (off) { out += ("0000000000" + off).slice(-10) + " 00000 n \n"; });
+    out += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R /Info 7 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+    var bytes = new Uint8Array(out.length);
+    for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return bytes;
+  };
+
+  function pdfMiniPlan(doc, x, y, w, h) {
+    // Simplified apartment plan: rooms tinted by zone, badges show done/total.
+    var rooms = [
+      { z: "living", x: 0.46, y: 0.0, w: 0.54, h: 0.46, label: "Living Area", fill: "#EEF3EA" },
+      { z: "bath", x: 0.0, y: 0.06, w: 0.27, h: 0.40, label: "Full Bath", fill: "#E8F2F2" },
+      { z: "general", x: 0.27, y: 0.20, w: 0.19, h: 0.26, label: "Hall", fill: "#F6F0E2" },
+      { z: "bedroom", x: 0.0, y: 0.46, w: 0.46, h: 0.54, label: "Bedroom", fill: "#ECEFF6" },
+      { z: "kitchen", x: 0.46, y: 0.46, w: 0.54, h: 0.54, label: "Kitchen & Island", fill: "#F8EEE8" }
+    ];
+    doc.rect(x - 2, y - 2, w + 4, h + 4, "#2C332F");
+    rooms.forEach(function (r) {
+      var rx = x + r.x * w, ry = y + r.y * h, rw = r.w * w, rh = r.h * h;
+      doc.rect(rx, ry, rw, rh, r.fill, "#2C332F", 0.8);
+      var s = zoneStats(r.z);
+      doc.text(r.label, rx + 4, ry + 10, 6.2, true, "#2C332F");
+      if (r.z !== "general" || s.total) {
+        var complete = s.total > 0 && s.done === s.total;
+        var txt = (complete ? "v " : "") + s.done + "/" + s.total;
+        var bw = pdfWidth(txt, 6, true) + 8;
+        doc.roundRect(rx + rw - bw - 3, ry + rh - 12, bw, 9, 3, s.total === 0 ? "#8A918C" : (complete ? "#3F7A50" : (s.done ? "#8A6A2E" : "#5D665F")));
+        doc.text(txt, rx + rw - bw + 1, ry + rh - 5.3, 6, true, "#ffffff");
+      }
+    });
+    doc.rect(x + 0.46 * w, y - 7, 0.54 * w, 7, "#FBF8F1", "#2C332F", 0.6);
+    doc.text("Balcony", x + 0.46 * w + 4, y - 1.8, 5.2, false, "#5D665F");
+  }
+
+  function buildWeekPdfBytes() {
+    var doc = new PdfDoc();
+    var L = 32, R = 580, W = R - L;
+    var occ = occurrences();
+    var doneOcc = occ.filter(function (o) { return state.done[o.key]; });
+    var leftOcc = occ.filter(function (o) { return !state.done[o.key]; });
+    var o = overall();
+    var minsDone = doneOcc.reduce(function (a, x) { return a + minsOf(x.c); }, 0);
+    var minsAll = occ.reduce(function (a, x) { return a + minsOf(x.c); }, 0);
+    var sp = splitStats();
+    var gs = goalStatus();
+    var now = new Date();
+    var y = 40;
+    doc.text("MARQUEE APARTMENTS \u00B7 EVERETT \u00B7 END-OF-WEEK ARCHIVE", L, y, 7.5, true, "#4F745C");
+    y += 17;
+    doc.text("Marquee \u00B7 Everett \u2014 Weekly Chore Report", L, y, 15, true, "#1d2320");
+    y += 13;
+    doc.text(milestoneCopy(o), L, y, 9, true, "#3F7A50");
+    y += 12;
+    var goalTxt = "Goal: " + state.goalPct + "% \u2014 " + (gs.hit ? "Hit" : "In Progress");
+    doc.text(pdfFit("Week: " + weekRangeLabel(), 8, false, 330), L, y, 8, false, "#4b554e");
+    doc.text("Generated: " + now.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }), L + 300, y, 8, false, "#4b554e");
+    doc.right(goalTxt, R, y, 8, false, "#4b554e");
+    y += 6;
+    doc.line(L, y, R, y, "#4F745C", 1.6);
+    y += 8;
+    var stats = [
+      [o.done + "/" + o.total, "check-offs completed"],
+      [o.pct + "%", "of the week done"],
+      [minsDone + " min", "completed of " + minsAll + " min planned"],
+      [String(leftOcc.length), "not yet completed"]
+    ];
+    var gap = 7, sw = (W - gap * 3) / 4;
+    stats.forEach(function (s, i) {
+      var sx = L + i * (sw + gap);
+      doc.roundRect(sx, y, sw, 32, 5, "#f8f5ee", "#d9d2c3");
+      doc.text(s[0], sx + 8, y + 15, 12, true, "#3F7A50");
+      doc.text(s[1], sx + 8, y + 26, 7.2, false, "#4b554e");
+    });
+    y += 44;
+    // split + zones (left) and mini plan (right)
+    var top = y;
+    doc.text("Fran / Sofa split", L, y + 8, 9.5, true, "#1d2320");
+    var swappedMap = weekAssignMap(state.weekStart, false);
+    if (swappedMap && Object.keys(swappedMap).length) doc.text("(includes this week's swaps)", L + pdfWidth("Fran / Sofa split", 9.5, true) + 6, y + 8, 7.5, false, "#8A452C");
+    y += 13;
+    var barW = 330;
+    doc.roundRect(L, y, barW, 10, 4, "#efe9dd");
+    var fw = Math.round(barW * sp.Fran.pct / 100);
+    if (fw > 0) doc.rect(L, y, fw, 10, "#C66D4B");
+    if (fw < barW) doc.rect(L + fw, y, barW - fw, 10, "#4F7C8A");
+    y += 21;
+    doc.text("Fran \u00B7 " + sp.Fran.earned + " min done of " + sp.Fran.min + " planned", L, y, 8, true, "#1d2320");
+    doc.right("Sofa \u00B7 " + sp.Sofa.earned + " min done of " + sp.Sofa.min + " planned", L + barW, y, 8, true, "#1d2320");
+    y += 8;
+    var cols = [L, L + 230, L + 275, L + 320];
+    var rh = 12;
+    doc.rect(L, y, barW, rh, "#efe9dd", "#ddd6c8", 0.5);
+    doc.text("Zone", cols[0] + 4, y + 8.5, 7.6, true);
+    doc.right("Done", cols[2] - 5, y + 8.5, 7.6, true);
+    doc.right("Total", cols[3] - 16, y + 8.5, 7.6, true);
+    doc.right("%", L + barW - 5, y + 8.5, 7.6, true);
+    y += rh;
+    ZONES.forEach(function (z) {
+      var s = zoneStats(z.id);
+      doc.rect(L, y, barW, rh, null, "#ddd6c8", 0.5);
+      doc.text(z.name, cols[0] + 4, y + 8.5, 7.6, false);
+      doc.right(String(s.done), cols[2] - 5, y + 8.5, 7.6, false);
+      doc.right(String(s.total), cols[3] - 16, y + 8.5, 7.6, false);
+      doc.right(s.pct + "%", L + barW - 5, y + 8.5, 7.6, false);
+      y += rh;
+    });
+    pdfMiniPlan(doc, L + barW + 22, top + 12, R - (L + barW + 22), 96);
+    y += 16;
+
+    // Completed
+    var compact = doneOcc.length >= 12;
+    doc.text("Completed check-offs (" + doneOcc.length + ")", L, y, 9.5, true);
+    y += 6;
+    if (!doneOcc.length) {
+      doc.text("No chores were completed this week.", L, y + 9, 8, false, "#5d665f");
+      y += 26;
+    } else {
+      var rows = [];
+      ZONES.forEach(function (z) {
+        var list = doneOcc.filter(function (x) { return x.c.zone === z.id; });
+        if (!list.length) return;
+        rows.push({ zone: z.name + " \u00B7 " + list.length + " done" });
+        list.forEach(function (x) {
+          var by = state.completedBy[x.key];
+          if (!isMember(by)) by = ownerOf(x.c, x.day);
+          rows.push({ title: x.c.title, day: x.day, min: x.c.minutes ? String(x.c.minutes) : "\u2014", by: by, at: fmtStamp(state.completedAt[x.key], true) });
+        });
+      });
+      var groups = [rows];
+      if (compact) {
+        var mid = Math.ceil(rows.length / 2);
+        if (rows[mid] && rows[mid].zone && mid > 1) mid -= 1;
+        groups = [rows.slice(0, mid), rows.slice(mid)];
+      }
+      var gw = compact ? (W - 10) / 2 : W;
+      var fs = compact ? 6.8 : 7.8;
+      var rowH = compact ? 9 : 11;
+      var maxRows = Math.max(groups[0].length, groups[1] ? groups[1].length : 0);
+      groups.forEach(function (g, gi) {
+        var gx = L + gi * (gw + 10);
+        var yy = y;
+        var cAt = gx + gw - (compact ? 62 : 92);
+        var cBy = cAt - (compact ? 26 : 40);
+        var cMin = cBy - (compact ? 16 : 26);
+        var cDay = cMin - (compact ? 24 : 34);
+        doc.rect(gx, yy, gw, rowH, "#efe9dd", "#ddd6c8", 0.5);
+        doc.text("Chore", gx + 3, yy + rowH - 2.8, fs, true);
+        doc.text("Day", cDay, yy + rowH - 2.8, fs, true);
+        doc.right("Min", cMin + 12, yy + rowH - 2.8, fs, true);
+        doc.text("By", cBy, yy + rowH - 2.8, fs, true);
+        doc.text("Completed", cAt, yy + rowH - 2.8, fs, true);
+        yy += rowH;
+        g.forEach(function (r) {
+          if (r.zone) {
+            doc.rect(gx, yy, gw, rowH, "#f3f7f3", "#ddd6c8", 0.5);
+            doc.text(r.zone, gx + 3, yy + rowH - 2.8, fs, true, "#2e4e3b");
+          } else {
+            doc.rect(gx, yy, gw, rowH, null, "#ddd6c8", 0.5);
+            doc.text(pdfFit(r.title, fs, false, cDay - gx - 6), gx + 3, yy + rowH - 2.8, fs, false);
+            doc.text(r.day, cDay, yy + rowH - 2.8, fs, false);
+            doc.right(r.min, cMin + 12, yy + rowH - 2.8, fs, false);
+            doc.text(r.by, cBy, yy + rowH - 2.8, fs, false);
+            doc.text(pdfFit(r.at, fs, false, gx + gw - cAt - 2), cAt, yy + rowH - 2.8, fs, false);
+          }
+          yy += rowH;
+        });
+      });
+      y += rowH * (maxRows + 1) + 12;
+    }
+
+    // Not yet completed
+    if (leftOcc.length) {
+      doc.text("Not yet completed (" + leftOcc.length + ")", L, y, 9.5, true);
+      y += 12;
+      var ncol = 3, cw = W / ncol;
+      var perCol = Math.ceil(leftOcc.length / ncol);
+      var avail = 756 - y;
+      var lineH = 8.2, fs2 = 7.4;
+      var maxLines = Math.max(1, Math.floor(avail / lineH / 1) );
+      var colY = [y, y, y];
+      leftOcc.forEach(function (x, i) {
+        var ci = Math.floor(i / perCol);
+        var cx = L + ci * cw;
+        var label = x.c.title + " \u00B7 " + x.day + " \u00B7 " + ownerOf(x.c, x.day);
+        var lines = pdfWrap(label, fs2, false, cw - 14, 2);
+        doc.text("\u2022", cx + 1, colY[ci], fs2, false, "#4F745C");
+        lines.forEach(function (ln) { doc.text(ln, cx + 9, colY[ci], fs2, false); colY[ci] += lineH; });
+        colY[ci] += 1.2;
+      });
+      y = Math.max(colY[0], colY[1], colY[2]) + 6;
+    } else if (o.total) {
+      doc.text("Not yet completed", L, y, 9.5, true);
+      doc.text("All chores completed \u2014 every zone spotless!", L, y + 12, 8, false, "#5d665f");
+      y += 20;
+    }
+    var fy = Math.max(y + 4, 0);
+    if (fy > 764) fy = 764;
+    doc.line(L, fy, R, fy, "#ddd6c8", 0.6);
+    doc.text("Saved from the Marquee \u00B7 Everett weekly chore tracker. Timestamps show local time; \u201C\u2014\u201D means the chore was checked before completion times were recorded.", L, fy + 9, 6.8, false, "#6b746d");
+    return doc.build();
+  }
+  function weekPdfName() { return "Marquee-Everett-Chores-Week-of-" + state.weekStart + ".pdf"; }
+  var pdfCache = { file: null, url: "", name: "" };
+  function prepareWeekPdf() {
+    buildReport();
+    var bytes = buildWeekPdfBytes();
+    var name = weekPdfName();
+    var blob = new Blob([bytes], { type: "application/pdf" });
+    var file = null;
+    try { file = new File([blob], name, { type: "application/pdf", lastModified: Date.now() }); } catch (e) { file = null; }
+    if (pdfCache.url) { try { URL.revokeObjectURL(pdfCache.url); } catch (e2) {} }
+    pdfCache = { file: file, blob: blob, url: URL.createObjectURL(blob), name: name, size: bytes.length };
+    window.__marqueeLastPdf = { name: name, size: bytes.length };
+    return pdfCache;
+  }
+  var pdfLastFocus = null;
+  function showPdfSheet(reason) {
+    pdfLastFocus = document.activeElement;
+    $("pdfName").textContent = pdfCache.name + (pdfCache.size ? " \u00B7 " + Math.max(1, Math.round(pdfCache.size / 1024)) + " KB" : "");
+    $("pdfOpen").href = pdfCache.url;
+    $("pdfDownload").href = pdfCache.url;
+    $("pdfDownload").setAttribute("download", pdfCache.name);
+    var again = $("pdfShareAgain");
+    again.hidden = !(pdfCache.file && navigator.share && navigator.canShare);
+    $("pdfDesc").textContent = reason === "share-failed"
+      ? "Sharing didn't open here. Open the PDF to save it to Files, or download it."
+      : "Your one-page weekly report is ready. Open it to save it to Files, or download it.";
+    showOverlay("pdfOverlay", "pdfOpen");
+  }
+  function closePdfSheet() {
+    hideOverlay("pdfOverlay");
+    if (pdfLastFocus && pdfLastFocus.focus) pdfLastFocus.focus();
+  }
+  function sharePdfFile(fromSheet) {
+    var f = pdfCache.file;
+    if (!f || !navigator.share) { if (!fromSheet) showPdfSheet(); return; }
+    try {
+      if (navigator.canShare && !navigator.canShare({ files: [f] })) { if (!fromSheet) showPdfSheet(); return; }
+    } catch (e) { if (!fromSheet) showPdfSheet(); return; }
+    var p;
+    try { p = navigator.share({ files: [f], title: "Marquee \u00B7 Everett weekly report" }); }
+    catch (e2) { if (!fromSheet) showPdfSheet("share-failed"); return; }
+    if (p && p.then) p.then(function () { toast("PDF shared"); if (fromSheet) closePdfSheet(); }).catch(function (err) {
+      if (err && err.name === "AbortError") return; // user closed the share sheet
+      showPdfSheet("share-failed");
+    });
+  }
+  function saveWeekPdf() {
+    // Build synchronously so navigator.share runs inside the tap's user activation.
+    try { prepareWeekPdf(); } catch (e) {
+      buildReport();
+      try { window.print(); } catch (e2) {}
+      return;
+    }
+    var canFiles = false;
+    if (pdfCache.file && typeof navigator.share === "function") {
+      canFiles = true;
+      if (typeof navigator.canShare === "function") {
+        try { canFiles = !!navigator.canShare({ files: [pdfCache.file] }); } catch (e3) { canFiles = false; }
+      }
+    }
+    if (canFiles) sharePdfFile(false);
+    else showPdfSheet();
+  }
+
+  $("choreSwapBtn").addEventListener("click", openSwap);
+  $("swapClose").addEventListener("click", closeSwap);
+  $("swapDo").addEventListener("click", doSwap);
+  $("swapUndoBtn").addEventListener("click", function () { undoSwap(); });
+  $("swapOverlay").addEventListener("click", function (e) {
+    if (e.target === $("swapOverlay")) { closeSwap(); return; }
+    var b = e.target.closest("[data-swap-pick]");
+    if (!b) return;
+    var who = b.getAttribute("data-swap-who");
+    var id = b.getAttribute("data-swap-pick");
+    swapPick[who] = swapPick[who] === id ? "" : id;
+    renderSwapPicker();
+    var again = $("swapOverlay").querySelector('[data-swap-pick="' + id + '"]');
+    if (again) again.focus();
+  });
+  $("pdfClose").addEventListener("click", closePdfSheet);
+  $("pdfOverlay").addEventListener("click", function (e) { if (e.target === $("pdfOverlay")) closePdfSheet(); });
+  $("pdfShareAgain").addEventListener("click", function () { sharePdfFile(true); });
+  $("copyClose").addEventListener("click", closeCopyDialog);
+  $("copyOverlay").addEventListener("click", function (e) { if (e.target === $("copyOverlay")) closeCopyDialog(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (!$("swapOverlay").hidden) closeSwap();
+    if (!$("pdfOverlay").hidden) closePdfSheet();
+    if (!$("copyOverlay").hidden) closeCopyDialog();
+  });
+
   window.__marqueeRender = render;
   render();
   readSyncHash();
@@ -2591,7 +3298,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   window.__chores = {
     filteredZoneStats: filteredZoneStats,
     state: function () { return state; }, key: KEY, buildReport: buildReport, splitStats: splitStats, weeklyWeight: weeklyWeight,
-    ownerOf: ownerOf, overall: overall, syncUrl: syncUrl, plannedLoad: plannedLoad
+    ownerOf: ownerOf, overall: overall, syncUrl: syncUrl, plannedLoad: plannedLoad, buildWeekPdfBytes: buildWeekPdfBytes, effectivePerson: effectivePerson
   };
 })();
 
