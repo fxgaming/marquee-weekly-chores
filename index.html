@@ -692,6 +692,22 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
 .pdf-sheet .form-actions.stack .btn { text-decoration: none; }
 .copy-field { width: 100%; min-height: 44px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--ink); font-size: .8rem; margin: 0 0 12px; }
 [hidden] { display: none !important; }
+.week-notice { margin: 6px 0 0; padding: 7px 11px; border-radius: 12px; background: color-mix(in srgb, var(--sage) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--sage) 35%, var(--border)); color: #2e4e3b; font-size: .8rem; font-weight: 650; max-width: 420px; }
+.week-notice[hidden] { display: none; }
+.plan-owners { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; flex-basis: 100%; width: 100%; }
+.plan-owner { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: .72rem; font-weight: 700; color: var(--ink2); }
+.plan-owner .rm { color: var(--ink); }
+.plan-owner .ow { display: inline-flex; align-items: center; gap: 3px; }
+.plan-owner .ow i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.plan-owner .ow.fran i { background: var(--terra); }
+.plan-owner .ow.sofa i { background: #4F7C8A; }
+.plan-owner .ow.fran { color: #8A452C; }
+.plan-owner .ow.sofa { color: #35606C; }
+.pdf-preview { width: 100%; height: 46dvh; min-height: 220px; border: 1px solid var(--border); border-radius: 10px; background: #fff; margin: 0 0 10px; }
+.pdf-preview[hidden] { display: none; }
+.pdf-sheet .modal { width: min(560px, 100%); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
+.pdf-fallback-note { font-size: .78rem; color: var(--ink2); margin: 8px 0 0; }
+.pdf-fallback-note[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -703,6 +719,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       <h1>Marquee · Everett</h1>
       <span class="week" id="weekLabel">This week</span>
       <span class="start-badge" id="startBadge" hidden>Starts Mon, Dec 28</span>
+      <p class="week-notice" id="weekNotice" role="status" hidden></p>
     </div>
     <div class="top-actions">
       <button class="btn pdf" id="pdfBtn" type="button">Save Week PDF</button>
@@ -844,6 +861,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
           <div class="plan-legend" id="planLegend">
             <button class="chip-btn" type="button" data-zone="" aria-pressed="true">All Rooms</button>
             <span class="plan-caption">Tap a room to focus its chores</span>
+          <div class="plan-owners" id="planOwners" aria-label="Who is assigned chores in each room this week"></div>
           </div>
           <details class="finishes">
             <summary>Marquee finishes &amp; layout</summary>
@@ -995,6 +1013,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     <h2 id="pdfTitle">Week PDF ready</h2>
     <p id="pdfDesc">Your one-page weekly report is ready. Open it to save it to Files, or download it.</p>
     <p class="pdf-name" id="pdfName"></p>
+    <p class="pdf-fallback-note" id="pdfNote" hidden>If Open or Download does nothing in this browser, use Share PDF and choose Save to Files, or open this page in Safari and try again.</p>
     <div class="form-actions stack">
       <a class="btn primary" id="pdfOpen" href="#" target="_blank" rel="noopener">Open PDF</a>
       <a class="btn" id="pdfDownload" href="#" download>Download PDF</a>
@@ -1689,6 +1708,7 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       }
       g.setAttribute("aria-label", r.name + ", " + s.done + " of " + s.total + " check-offs done");
     });
+    renderPlanOwners();
     $("planLegend").querySelector("[data-zone]").setAttribute("aria-pressed", state.zoneFilter ? "false" : "true");
     document.querySelectorAll("#plan .fixture").forEach(function (g) { g.classList.toggle("active", state.fixtureFilter === g.getAttribute("data-fixture")); });
     if (state.sweep) $("sweepLayer").removeAttribute("hidden"); else $("sweepLayer").setAttribute("hidden", "");
@@ -1708,6 +1728,24 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
         $("mapFilterChipText").textContent = "Showing: " + mapLabel + " · Clear";
       } else mapChip.hidden = true;
     }
+  }
+
+  function renderPlanOwners() {
+    var box = $("planOwners");
+    if (!box) return;
+    var wk = state.weekStart;
+    box.innerHTML = ZONES.map(function (z) {
+      var counts = { Fran: 0, Sofa: 0 };
+      state.chores.forEach(function (c) {
+        if (c.zone !== z.id) return;
+        daysOf(c).forEach(function (d) { var who = ownerOf(c, d, wk); if (counts[who] != null) counts[who] += 1; });
+      });
+      var label = z.short;
+      return '<span class="plan-owner" data-owner-zone="' + esc(z.id) + '" data-fran="' + counts.Fran + '" data-sofa="' + counts.Sofa + '" aria-label="' + esc(z.name) + ': Fran ' + counts.Fran + ', Sofa ' + counts.Sofa + ' check-offs">' +
+        '<span class="rm">' + esc(label) + '</span>' +
+        '<span class="ow fran"><i aria-hidden="true"></i>F ' + counts.Fran + '</span>' +
+        '<span class="ow sofa"><i aria-hidden="true"></i>S ' + counts.Sofa + '</span></span>';
+    }).join("");
   }
 
   // ---------- hero ----------
@@ -2132,6 +2170,8 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
       state.weekStart = live;
       loadWeekBucket(live);
     }
+    var before = overall();
+    var hadSwaps = !!(state.weekAssign && state.weekAssign[live] && Object.keys(state.weekAssign[live]).length);
     pushHistory();
     state.done = {};
     state.completedAt = {};
@@ -2144,6 +2184,23 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     state.followedWeek = live;
     state.bannerDismissedFor = "";
     save(); render();
+    return { cleared: before.done, total: before.total, week: fmtWeek(live), hadSwaps: hadSwaps };
+  }
+  function newWeekMessage(info, prefix) {
+    if (!info) return prefix || "New week ready";
+    var parts = [(prefix || "New week started") + " · " + info.week];
+    parts.push(info.cleared ? ("cleared " + info.cleared + " of " + info.total + " check-offs, recap saved to history") : "no check-offs to clear");
+    parts.push("split " + plannedLoad().Fran + "/" + plannedLoad().Sofa);
+    return parts.join(" · ");
+  }
+  var weekNoticeTimer = null;
+  function showWeekNotice(msg) {
+    var n = $("weekNotice");
+    if (!n) return;
+    n.textContent = msg;
+    n.hidden = false;
+    clearTimeout(weekNoticeTimer);
+    weekNoticeTimer = setTimeout(function () { n.hidden = true; }, 12000);
   }
   function swapWeek(silent) {
     var wk = state.weekStart;
@@ -2690,9 +2747,9 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   $("resetCancel").addEventListener("click", closeReset);
   $("resetOverlay").addEventListener("click", function (e) { if (e.target === $("resetOverlay")) closeReset(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("resetOverlay").hidden) closeReset(); if (e.key === "Escape" && !$("syncOverlay").hidden) closeSync(); });
-  $("resetConfirm").addEventListener("click", function () { startNewWeek(false); closeReset(); toast("New week ready"); });
-  $("weekBannerGo").addEventListener("click", function () { startNewWeek(true); toast("Recap saved, Fran & Sofa swapped, new week ready"); });
-  $("weekBannerKeep").addEventListener("click", function () { startNewWeek(false); toast("Recap saved, new week ready"); });
+  $("resetConfirm").addEventListener("click", function () { var info = startNewWeek(false); closeReset(); var msg = newWeekMessage(info); toast(msg); showWeekNotice(msg); });
+  $("weekBannerGo").addEventListener("click", function () { var info = startNewWeek(true); var msg = newWeekMessage(info, "Recap saved, flexible chores rotated, new week started"); toast(msg); showWeekNotice(msg); });
+  $("weekBannerKeep").addEventListener("click", function () { var info = startNewWeek(false); var msg = newWeekMessage(info, "Recap saved, new week started"); toast(msg); showWeekNotice(msg); });
   $("weekBannerDismiss").addEventListener("click", function () { state.bannerDismissedFor = currentWeekKey(); save(); renderBanner(); });
   $("soundToggle").addEventListener("click", function () {
     soundOn = !soundOn;
@@ -3202,19 +3259,41 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
     var file = null;
     try { file = new File([blob], name, { type: "application/pdf", lastModified: Date.now() }); } catch (e) { file = null; }
     if (pdfCache.url) { try { URL.revokeObjectURL(pdfCache.url); } catch (e2) {} }
-    pdfCache = { file: file, blob: blob, url: URL.createObjectURL(blob), name: name, size: bytes.length };
+    var dataUrl = "";
+    try {
+      var bin = "";
+      for (var i = 0; i < bytes.length; i += 0x2000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x2000));
+      dataUrl = "data:application/pdf;base64," + btoa(bin);
+    } catch (e3) { dataUrl = ""; }
+    pdfCache = { file: file, blob: blob, url: URL.createObjectURL(blob), dataUrl: dataUrl, name: name, size: bytes.length, week: state.weekStart, builtAt: Date.now() };
     window.__marqueeLastPdf = { name: name, size: bytes.length };
     return pdfCache;
   }
   var pdfLastFocus = null;
-  function showPdfSheet(reason) {
-    pdfLastFocus = document.activeElement;
+  function pdfOpenHref() {
+    // data: URLs open in more iOS in-app webviews than blob: URLs, which some refuse.
+    return pdfCache.dataUrl || pdfCache.url;
+  }
+  function refreshPdfLinks() {
     $("pdfName").textContent = pdfCache.name + (pdfCache.size ? " \u00B7 " + Math.max(1, Math.round(pdfCache.size / 1024)) + " KB" : "");
-    $("pdfOpen").href = pdfCache.url;
-    $("pdfDownload").href = pdfCache.url;
+    $("pdfOpen").href = pdfOpenHref();
+    $("pdfDownload").href = pdfCache.url || pdfOpenHref();
     $("pdfDownload").setAttribute("download", pdfCache.name);
     var again = $("pdfShareAgain");
-    again.hidden = !(pdfCache.file && navigator.share && navigator.canShare);
+    var canShareFiles = false;
+    if (pdfCache.file && typeof navigator.share === "function") {
+      canShareFiles = true;
+      if (typeof navigator.canShare === "function") { try { canShareFiles = !!navigator.canShare({ files: [pdfCache.file] }); } catch (e) { canShareFiles = false; } }
+    }
+    again.hidden = !canShareFiles;
+  }
+  function showPdfSheet(reason) {
+    pdfLastFocus = document.activeElement;
+    refreshPdfLinks();
+    $("pdfNote").hidden = false;
+    $("pdfNote").textContent = $("pdfShareAgain").hidden
+      ? "If Open or Download does nothing in this browser, open this page in Safari and tap Save Week PDF again."
+      : "If Open or Download does nothing in this browser, use Share PDF and choose Save to Files, or open this page in Safari and try again.";
     $("pdfDesc").textContent = reason === "share-failed"
       ? "Sharing didn't open here. Open the PDF to save it to Files, or download it."
       : "Your one-page weekly report is ready. Open it to save it to Files, or download it.";
@@ -3273,7 +3352,14 @@ svg.plan text.on-red, svg.plan .rl.on-red, svg.plan .fl.on-red { fill: #FFFDF9 !
   });
   $("pdfClose").addEventListener("click", closePdfSheet);
   $("pdfOverlay").addEventListener("click", function (e) { if (e.target === $("pdfOverlay")) closePdfSheet(); });
-  $("pdfShareAgain").addEventListener("click", function () { sharePdfFile(true); });
+  $("pdfShareAgain").addEventListener("click", function () { try { prepareWeekPdf(); } catch (e) {} refreshPdfLinks(); sharePdfFile(true); });
+  function rebuildPdfForLink() {
+    // Rebuild at the moment of the tap so Open/Download never serve an older snapshot.
+    try { prepareWeekPdf(); refreshPdfLinks(); } catch (e) {}
+  }
+  $("pdfOpen").addEventListener("click", function () { rebuildPdfForLink(); });
+  $("pdfDownload").addEventListener("click", function () { rebuildPdfForLink(); });
+
   $("copyClose").addEventListener("click", closeCopyDialog);
   $("copyOverlay").addEventListener("click", function (e) { if (e.target === $("copyOverlay")) closeCopyDialog(); });
   document.addEventListener("keydown", function (e) {
